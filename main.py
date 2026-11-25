@@ -51,17 +51,13 @@ DEFAULT_STATES = {
                            "processed_splmp": None,
                            "step_1_ok": False,
                            "step_2_ok": False,
-                           #"step_3_1_ok": False, # algorithm selection (dim red)
                            "step_3_2_ok": False, # umap 1 completed
                            "step_3_fig_ok": False, # figure is created
-                           "step_3_3_ok": False, # hdbscan 1 completed
                            "df_norm": pd.DataFrame(),#normalised data (1 step)
                            "df_scaled": pd.DataFrame(),#scaled data (1 step)
                            
                            "df_dimred": [], # ndarray values
                            "df_clust": pd.DataFrame(), #??
-                           
-                           "method": None, # 1st selected algorithm
                            
                            "umap_neigh": 15,
                            "umap_min_dist": 0.5,
@@ -228,20 +224,17 @@ def clusters_match_data():
     """
     Check that the stored HDBSCAN result belongs to the data shown now.
 
-    HDBSCAN runs on the UMAP embedding (UMAP first) or on the pretreated data
-    (HDBSCAN first). If that data has changed since, e.g. after new UMAP
-    settings or a new seed, the stored cluster labels describe old data.
+    HDBSCAN runs on the UMAP embedding. If the embedding has changed since,
+    e.g. after new UMAP settings, a new seed or new data, the stored cluster
+    labels describe old data.
 
     Returns:
-        bool: True if HDBSCAN was run on exactly the current data.
+        bool: True if HDBSCAN was run on exactly the current embedding.
     """
     clustered = st.session_state["clustered_data"]
     if clustered is None:
         return False
-    if st.session_state["method"] == "UMAP":
-        current = np.asarray(st.session_state["df_dimred"])
-    else:
-        current = st.session_state["df_norm"].astype(float).values
+    current = np.asarray(st.session_state["df_dimred"])
     return np.array_equal(clustered, current, equal_nan=True)
 
 # _____________________________________________________________________________
@@ -365,69 +358,32 @@ if st.session_state["step_1_ok"]:
 
 
 if st.session_state["step_2_ok"]:
+    # 📌 Step 3: UMAP (dimension reduction)
     st.divider()
     col_step1_1, col_step1_2 = st.columns(2)
+    with col_step1_1:
+        umap_neigh, umap_min_dist, ncomp, submit_button_3_2 = f.umap_params_form()
 
-    with col_step1_1:      
-        method, submit_button_3_1 = f.algorithm_form()
-        if method != st.session_state["method"]:
-            st.session_state["method"] = method
-            st.session_state["step_3_2_ok"] = False
-            st.session_state["step_3_fig_ok"] = False
-            st.session_state["step_4_fig_ok"] = False
-            
-    if st.session_state["method"]=="UMAP":
-        with col_step1_1:
-            umap_neigh, umap_min_dist, ncomp, submit_button_3_2 = f.umap_params_form()
-        
-        if submit_button_3_2:
-            st.session_state["umap_neigh"] = umap_neigh
-            st.session_state["umap_min_dist"] = umap_min_dist
-            st.session_state["umap_ncomp"] = ncomp
-            st.session_state["step_3_2_ok"] = True
-            
-        
-        
-        
-        
-        
-        if st.session_state["step_3_2_ok"]:
-            st.warning("Data is normalised with StandardScaler before applying UMAP")
-            run_umap_and_plot(st.session_state["df_norm"])
-            st.session_state["step_3_fig_ok"] = True
-            
-    elif st.session_state["method"] == "HDBSCAN":
-        with col_step1_1:
-            submit_button_3_3 = f.hdbscan_params_form()
-            
-        if submit_button_3_3:
-            st.session_state["step_3_3_ok"] = True
-            cluster_and_store(st.session_state["df_norm"].astype(float).values)
-
-            
-            with col_step1_1:
-                st.success("clustering completed")
-            
-
-if st.session_state["step_3_fig_ok"] or st.session_state["step_3_3_ok"]:
-    st.divider()
-    col_step2_1, col_step2_2 = st.columns(2)
-    # 2nd step
-    if st.session_state["method"]=="UMAP":
-        # do hdbscan
-        with col_step2_1:
-            submit_button_4 = f.hdbscan_params_form()
-        if submit_button_4 and st.session_state["df_dimred"] is not None:
-            cluster_and_store(st.session_state["df_dimred"])
-            st.session_state["step_4_fig_ok"] = True
-                      
-    else:
-        with col_step2_1:
-            umap_neigh, umap_min_dist, ncomp, submit_button_4 = f.umap_params_form()
+    if submit_button_3_2:
         st.session_state["umap_neigh"] = umap_neigh
         st.session_state["umap_min_dist"] = umap_min_dist
         st.session_state["umap_ncomp"] = ncomp
+        st.session_state["step_3_2_ok"] = True
+
+    if st.session_state["step_3_2_ok"]:
+        st.warning("Data is normalised with StandardScaler before applying UMAP")
         run_umap_and_plot(st.session_state["df_norm"])
+        st.session_state["step_3_fig_ok"] = True
+
+
+if st.session_state["step_3_fig_ok"]:
+    # 📌 Step 4: HDBSCAN (clustering) on the UMAP result
+    st.divider()
+    col_step2_1, col_step2_2 = st.columns(2)
+    with col_step2_1:
+        submit_button_4 = f.hdbscan_params_form()
+    if submit_button_4 and st.session_state["df_dimred"] is not None:
+        cluster_and_store(st.session_state["df_dimred"])
         st.session_state["step_4_fig_ok"] = True
 
 

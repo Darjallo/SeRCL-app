@@ -105,8 +105,6 @@ def run_pipeline():
         "spimp": spimp,
         "scaled": scaled,
         "umap": embedding,
-        # UMAP first, then HDBSCAN on the 2-D embedding
+        # HDBSCAN on the 2-D UMAP embedding
         "hdbscan_on_umap": run_hdbscan(embedding.values),
-        # HDBSCAN first, directly on the SpImp data
-        "hdbscan_on_spimp": run_hdbscan(spimp.astype(float).values),
     }

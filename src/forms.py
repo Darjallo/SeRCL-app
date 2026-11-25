@@ -103,20 +103,7 @@ def scaling_form(df):
     return scaler, submit_button
    
 
-def algorithm_form():
-    """
-    select UMAP or HDBSCAN first
-    """
-    with st.form("algorithm selection"):
-        st.write("### UMAP or HDBSCAN?")
-        method = st.selectbox("Select algorithm", 
-                              ["UMAP", "HDBSCAN"], 
-                              index=None)        
-        submit_button = st.form_submit_button("Submit")
-    return method, submit_button
-
-
-# 3 or 4? UMAP parameters
+# 3 UMAP parameters
 def umap_params_form():
     data_len = len(st.session_state['df_vals'])
     max_val = int(data_len/4)
@@ -168,7 +155,7 @@ def umap_params_form():
     return int(neigh), float(min_dist), int(ncomp), submit_button
 
 
-# 5? HDBSCAN parameters
+# 4 HDBSCAN parameters (run on the UMAP result)
 def hdbscan_params_form():
     with st.form("hdbscan_params"):
         st.write("#### HDBSCAN parameters")

@@ -291,15 +291,11 @@ def clustering_visual(x, y, fig_title, label):
 
     add_group_legend(fig, unique_groups, group_colors, legend="legend2")
 
-    # list parameters used
-    if st.session_state["method"]=="UMAP":
-        u_step, h_step=1, 2
-    else:
-        u_step, h_step=2, 1
-    info_umap = [f'<b>UMAP parameters, step {u_step}</b>', f'Num of neighbours = {st.session_state["umap_neigh"]}',
+    # list parameters used (the app always runs UMAP first, then HDBSCAN)
+    info_umap = ['<b>UMAP parameters, step 1</b>', f'Num of neighbours = {st.session_state["umap_neigh"]}',
                  f'Distance = {st.session_state["umap_min_dist"]}', f'Metric = {st.session_state["umap_metric"]}',
                  f'Seed = {st.session_state["umap_seed"]}']
-    info_hdbscan=[f'<b>HDBSCAN parameters, step {h_step}</b>', f'Min cluster size = {st.session_state["hdbscan_min_cluster_size"]}',
+    info_hdbscan=['<b>HDBSCAN parameters, step 2</b>', f'Min cluster size = {st.session_state["hdbscan_min_cluster_size"]}',
                   f'Min N of samples in a cluster = {st.session_state["hdbscan_min_samples"]}',
                   f'Epsilon = {st.session_state["hdbscan_cluster_selection_epsilon"]}',
                   f'Method = {st.session_state["hdbscan_cluster_selection_method"]}',

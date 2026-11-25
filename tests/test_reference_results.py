@@ -34,7 +34,6 @@ STEPS = [
     "scaled",
     "umap",
     "hdbscan_on_umap",
-    "hdbscan_on_spimp",
 ]
 
 
