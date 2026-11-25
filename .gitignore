@@ -1,0 +1,34 @@
+# Files that git should never track.
+# Each line is a pattern; a trailing "/" means "a folder with this name".
+
+# Python's compiled bytecode caches (recreated automatically on every run)
+__pycache__/
+*.py[cod]
+
+# Test and tool caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit secrets (passwords, API keys) must never be published
+.streamlit/secrets.toml
+
+# Build artefacts
+build/
+dist/
+*.egg-info/
+
+# Operating-system and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

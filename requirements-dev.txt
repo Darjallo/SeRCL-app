@@ -1,0 +1,6 @@
+# Extra tools for developers. The app itself does NOT need these, so they are
+# kept out of requirements.txt (which Streamlit Cloud installs).
+#
+# Install into your environment with:
+#     python -m pip install -r requirements-dev.txt
+pytest==9.2.0
