@@ -143,16 +143,55 @@ def square_fig(x, y):
     x_delta = 0.1*(x_max-x_min)
     return x_range, y_range, x_delta, y_delta, x_max, y_max
 
+def add_legend_entry(fig, name, symbol, color, legend="legend"):
+    """
+    Add an entry to a legend of the figure, without drawing a data point.
+
+    Plotly's legends space their entries by a fixed number of pixels, so
+    entries never overlap, whatever the shape of the data.
+
+    Args:
+        fig (go.Figure): The figure to add the entry to.
+        name (str): Text shown in the legend.
+        symbol (str): Plotly marker symbol, e.g. "circle".
+        color (str): Marker colour.
+        legend (str): Which legend: "legend" (the first) or "legend2".
+    """
+    fig.add_trace(go.Scatter(
+        x=[None], y=[None],  # no point in the plot itself
+        mode='markers',
+        marker=dict(color=color, symbol=symbol, size=20),
+        name=name,
+        legend=legend,
+        showlegend=True,
+        hoverinfo='skip',
+    ))
+
+
+def add_group_legend(fig, unique_groups, group_colors, legend="legend"):
+    """
+    List the known sample groups with their colours in a legend.
+
+    Args:
+        fig (go.Figure): The figure to add the entries to.
+        unique_groups (list): The group names.
+        group_colors (dict): The colour of each group.
+        legend (str): Which legend: "legend" (the first) or "legend2".
+    """
+    for group in unique_groups:
+        add_legend_entry(fig, str(group), 'circle', to_hex(group_colors[group]), legend)
+
+
 def dim_red_visual(x, y, legend_title, fig_title):
     """
-    Plot data after dimention reduction, 
+    Plot data after dimention reduction,
     title is dimention reduction algorithm
     legends are known labels
     """
     colors, plotly_colors, unique_groups, group_colors, markers, _ = vis_params(st.session_state["cluster_label"])
-    
+
     fig = go.Figure()
-    
+
     fig.add_trace(go.Scatter(
         x=x,
         y=y,
@@ -163,54 +202,25 @@ def dim_red_visual(x, y, legend_title, fig_title):
             size=20,
             opacity=0.6,
         ),
-        #name=meta,
-        #hovertext=meta,
-        #hoverinfo='text'
+        showlegend=False,  # the legend lists the groups instead
     ))
-        
-    x_range, y_range, x_delta, y_delta, x_max, y_max = square_fig(x, y)
+
+    x_range, y_range, _, _, _, _ = square_fig(x, y)
 
     fig.update_layout(width=700, height=600)
-    fig.update_layout(showlegend=False)
-    fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False, 
-                     showticklabels=False, range=x_range, scaleratio=1) 
-    fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False, 
-                     showticklabels=False, range=y_range, scaleratio=1) 
+    # Legend of the known groups, right of the plot (placed in pixels, so
+    # entries never overlap). No font colour is set: this plot has no
+    # background of its own, so Streamlit's light or dark theme picks one.
+    fig.update_layout(showlegend=True,
+                      legend=dict(x=1.02, y=1, xanchor='left', yanchor='top',
+                                  font=dict(size=24)))
+    fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False,
+                     showticklabels=False, range=x_range, scaleratio=1)
+    fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False,
+                     showticklabels=False, range=y_range, scaleratio=1)
 
-
-
-
-# LEGEND
-    #Adding annotations for known labels
-    anns = [{'y':y_max-y_delta*i, 'text':gr,} for i, gr in enumerate(unique_groups)]
-    for ann in anns:
-        fig.add_annotation(
-            x=x_max + 2.5*x_delta,
-            y=ann['y'],
-            text=ann['text'],
-            showarrow=False,
-            font=dict(size=24, color="black"),
-            align='left',
-            xanchor='left' 
-        )
-        
-    symbol_annotations = [{ "y": y_max-y_delta*i, "color": group_colors[gr]} for i, gr in enumerate(unique_groups)]
-    #unique_groups, group_colors
-    for annotation in symbol_annotations:
-        fig.add_trace(go.Scatter(
-            x=[x_max+2*x_delta], 
-            y=[annotation['y']],
-            #xref='paper', yref='paper',
-            mode='markers',
-            marker=dict(
-                color=to_hex(annotation['color']),
-                symbol='circle',
-                size=20
-            ),
-            showlegend=False  # Hide from the main legend
-        ))
+    add_group_legend(fig, unique_groups, group_colors)
     return fig
-   # st.plotly_chart(fig)
 
     
 def clustering_visual(x, y, fig_title, label):
@@ -243,148 +253,72 @@ def clustering_visual(x, y, fig_title, label):
             ),
             name=meta,
             hovertext=meta,
-            hoverinfo='text'
+            hoverinfo='text',
+            showlegend=False,  # the legends list classes and groups instead
         ))
-        
+
     # plot noise separately
     
     
       
     #__________________________________________________________________________
-    # Adding alternative "legend-like" annotations with symbols
-    
-
-    # find min and max for x and y to define relative coordinates
-    x_min, x_max, y_min, y_max = min(x), max(x), min(y), max(y)
-    x_rel = x_min - 0.4 * (x_max-x_min)
-    x_delta = 0.1*(x_max-x_min)
-    y_rel = y_min + 1 * (y_max-y_min)
-    y_delta = 0.1*(y_max-y_min)
-    
-    
+    # Legends and parameter text are placed in pixels around the plot area,
+    # not in data coordinates, so they never overlap, whatever the shape of
+    # the data.
     fig.update_layout(
-    #title=fig_title,
-    #title_x=0.5,  # Center the title
     xaxis_title="",
     yaxis_title="",
-    showlegend=False,
-    autosize=False,  # Let Plotly auto size the plot
-    width=900,  # You can adjust the size as needed
-    height=900,  # Same width and height for a square shape
+    showlegend=True,
+    # Left legend: HDBSCAN classes (marker shape)
+    legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
+                font=dict(size=24, color="black")),
+    # Right legend: known groups (marker colour)
+    legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
+                 font=dict(size=24, color="black")),
+    margin=dict(b=170),  # room for the parameter text below the plot
+    autosize=False,
+    width=900,
+    height=900,
     plot_bgcolor="white",  # Background color of the plot area
     paper_bgcolor="white",  # Background color of the paper
-    # shapes=[dict(
-    #     type="rect",  # Shape type is rectangle
-    #     x0=x_min-x_delta, x1=1.1*x_max, y0=y_min-y_delta, y1=1.1*y_max,  # Coordinates for the full frame
-    #     line=dict(color="blue", width=2)  # Frame color and width
-    # )],
     )
     fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False, showticklabels=False, scaleratio=1)  # Hide x-axis gridlines, zero line, and ticks
     fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False, showticklabels=False, scaleratio=1)  # Hide y-axis gridlines, zero line, and ticks
-    
-    
 
-    annotations = []
     for i, (m, cat) in enumerate(m_c):
         text = 'noise' if cat == -1 else f'class {i + 1}'
+        add_legend_entry(fig, text, m, "grey", legend="legend")
 
-        annotations.append({"symbol": m, 
-                            "symbol_x": x_rel, 
-                            "symbol_y": y_rel-y_delta*i, 
-                            "color": "grey",
-                            'text_y': y_rel - y_delta * i, 
-                            'text': text
-                            })
-
-    for ann in annotations:
-        # Texts
-        fig.add_annotation(
-            x=x_rel + 0.5*x_delta,
-            y=ann['text_y'],
-            text=ann['text'],
-            showarrow=False,
-            font=dict(size=24, color="black"),
-            align='left',
-            xanchor='left' 
-        )
-
-        # Symbols:
-        fig.add_trace(go.Scatter(
-            x=[ann['symbol_x']], 
-            y=[ann['symbol_y']],
-            mode='markers',
-            marker=dict(
-                color=ann['color'],
-                symbol=ann['symbol'],
-                size=24,
-            ),
-            showlegend=False  # Hide from the main legend
-        ))
-    
-    #__________________________________________________________________________
-    #Adding annotations for known labels
-    anns = [{'y':y_rel-y_delta*i, 'text':gr,} for i, gr in enumerate(unique_groups)]
-    for ann in anns:
-        fig.add_annotation(
-            x=x_max + 2.5*x_delta,
-            y=ann['y'],
-            text=ann['text'],
-            showarrow=False,
-            font=dict(size=24, color="black"),
-            align='left',
-            xanchor='left' 
-        )
-        
-    symbol_annotations = [{ "y": y_rel-y_delta*i, "color": group_colors[gr]} for i, gr in enumerate(unique_groups)]
-    #unique_groups, group_colors
-    for annotation in symbol_annotations:
-        fig.add_trace(go.Scatter(
-            x=[x_max+2*x_delta], 
-            y=[annotation['y']],
-            #xref='paper', yref='paper',
-            mode='markers',
-            marker=dict(
-                color=to_hex(annotation['color']),
-                symbol='circle',
-                size=24
-            ),
-            showlegend=False  # Hide from the main legend
-        ))
+    add_group_legend(fig, unique_groups, group_colors, legend="legend2")
 
     # list parameters used
     if st.session_state["method"]=="UMAP":
         u_step, h_step=1, 2
     else:
         u_step, h_step=2, 1
-    info_umap = [f'<b>UMAP parameters, step {u_step}</b>', f'Num of neighbours = {st.session_state["umap_neigh"]}', 
-                 f'Distance = {st.session_state["umap_min_dist"]}', f'Metric = {st.session_state["umap_metric"]}']
-    for i_par in range(len(info_umap)):
+    info_umap = [f'<b>UMAP parameters, step {u_step}</b>', f'Num of neighbours = {st.session_state["umap_neigh"]}',
+                 f'Distance = {st.session_state["umap_min_dist"]}', f'Metric = {st.session_state["umap_metric"]}',
+                 f'Seed = {st.session_state["umap_seed"]}']
+    info_hdbscan=[f'<b>HDBSCAN parameters, step {h_step}</b>', f'Min cluster size = {st.session_state["hdbscan_min_cluster_size"]}',
+                  f'Min N of samples in a cluster = {st.session_state["hdbscan_min_samples"]}',
+                  f'Epsilon = {st.session_state["hdbscan_cluster_selection_epsilon"]}',
+                  f'Method = {st.session_state["hdbscan_cluster_selection_method"]}',
+                  f'Single cluster = {st.session_state["hdbscan_allow_single_cluster"]}']
+
+    # One text block per algorithm, below the plot: UMAP on the left half,
+    # HDBSCAN on the right half. "<br>" starts a new line.
+    for lines, x_position in [(info_umap, 0), (info_hdbscan, 0.5)]:
         fig.add_annotation(
-            x=x_min-x_delta*0.5,
-            y=y_min - (i_par+1)*y_delta*0.5,
-            text=info_umap[i_par],
+            xref='paper', yref='paper',  # fractions of the plot area, not data values
+            x=x_position, y=0,
+            xanchor='left', yanchor='top',
+            yshift=-15,  # pixels below the plot area
+            text='<br>'.join(lines),
             showarrow=False,
             font=dict(size=16, color="black"),
             align='left',
-            xanchor='left' 
             )
 
-    info_hdbscan=[f'<b>HDBSCAN parameters, step {h_step}', f'Min cluster size = {st.session_state["hdbscan_min_cluster_size"]}', 
-                  f'Min N of samples in a cluster = {st.session_state["hdbscan_min_samples"]}', 
-                  f'Epsilon = {st.session_state["hdbscan_cluster_selection_epsilon"]}', 
-                  f'Method = {st.session_state["hdbscan_cluster_selection_method"]}', 
-                  f'Single cluster = {st.session_state["hdbscan_allow_single_cluster"]}']
-    for i_par in range(len(info_hdbscan)):
-        fig.add_annotation(
-            x=x_max - x_delta*0.5,
-            y=y_min - (i_par+1)*y_delta*0.5,
-            text=info_hdbscan[i_par],
-            showarrow=False,
-            font=dict(size=16, color="black"),
-            align='left',
-            xanchor='left' 
-            )
-    
     return fig
     
 

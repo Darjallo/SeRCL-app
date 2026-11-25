@@ -10,13 +10,11 @@ Used by two other files:
 - test_reference_results.py recomputes them and checks they still match.
 """
 
-from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 import pandas as pd
-import umap
 
 import src.customtools as ct
 
@@ -61,11 +59,7 @@ def load_measurements(path, german=False):
 
 def run_umap(scaled):
     """
-    Run the app's UMAP function with a fixed random seed.
-
-    The app's UMAP has no seed yet, so results change on every run. Until
-    that is fixed in the app (clean-up Step 2), this temporarily swaps in a
-    UMAP that always uses UMAP_SEED. The swap only lasts for this call.
+    Run the app's UMAP function with seed UMAP_SEED.
 
     Args:
         scaled (pd.DataFrame): Data after StandardScaler.
@@ -73,9 +67,7 @@ def run_umap(scaled):
     Returns:
         pd.DataFrame: Embedding with columns UMAP1, UMAP2, ...
     """
-    seeded_umap = partial(umap.UMAP, random_state=UMAP_SEED)
-    with mock.patch.object(ct.umap, "UMAP", seeded_umap):
-        embedding = ct.apply_umap(scaled, **UMAP_SETTINGS)
+    embedding = ct.apply_umap(scaled, **UMAP_SETTINGS, seed=UMAP_SEED)
     columns = [f"UMAP{i + 1}" for i in range(embedding.shape[1])]
     return pd.DataFrame(embedding, columns=columns)
 

@@ -151,11 +151,19 @@ def umap_params_form():
                                          'rogerstanimoto', 'sokalmichener', 'sokalsneath', 'yule'],
                               help="Determines how the distances between the points in the multidimensional space are calculated.")
         # how distance is computed
-        
+
+        seed = st.number_input("Random seed", min_value=0, max_value=2**32 - 1,
+                               value=st.session_state["umap_seed"], step=1,
+                               help="UMAP starts from random positions. The same seed, data and "
+                                    "parameters always give the same plot, so note the seed to "
+                                    "reproduce a figure. A new random seed is chosen each time "
+                                    "the dashboard is opened; type another one if needed.")
+
         st.session_state["umap_neigh"] = int(neigh)
         st.session_state["umap_min_dist"] = float(min_dist)
         st.session_state["umap_ncomp"] = int(ncomp)
         st.session_state["umap_metric"] = str(metric)
+        st.session_state["umap_seed"] = int(seed)
         submit_button = st.form_submit_button("Submit")
     return int(neigh), float(min_dist), int(ncomp), submit_button
 

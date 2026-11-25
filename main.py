@@ -27,6 +27,9 @@ st.set_page_config(layout="wide")
 #______________________________________________________________________________
 
 
+import random
+
+import numpy as np
 import pandas as pd
 from matplotlib.colors import is_color_like
 import src.customtools as ct
@@ -64,7 +67,11 @@ DEFAULT_STATES = {
                            "umap_min_dist": 0.5,
                            "umap_ncomp": 2,
                            "umap_metric": 'euclidian',
-                           
+                           # UMAP uses random numbers. Each session (browser tab)
+                           # starts with its own random seed; the user can change
+                           # it in the UMAP form. It is shown on the final plot.
+                           "umap_seed": random.randint(0, 99_999),
+
                            "step_4_1_ok": False, # clustering alg selection
                            "step_4_2_ok": False, # params for clustering
                            "step_4_fig_ok": False, # ready for the last step
@@ -77,6 +84,7 @@ DEFAULT_STATES = {
                            
                            "class_categories": [], # labels predicted by model
                            "class_proba": [], # prediction probabilities
+                           "clustered_data": None, # the data HDBSCAN was last run on
                            "cluster_label": '',
                            "hover_label": '',
                            "custom_group_colors": {}, # dictionary
@@ -146,12 +154,60 @@ def scale_umap(df, scaler="StandardScaler"): # make kwargs
 
 
 @st.cache_data
-def plot_umap(vals, paras, color_dict, label):
-# 'paras' is introduced here only make the function run once new values are available
-# alternatively it does not use the new values stored in session state
-# therefore all possible paras are passed to this function
-    fig, embedding = ct.dim_reduction(vals) # ndarray
-    return fig, embedding
+def compute_umap(scaled, neigh, min_dist, ncomp, metric, seed):
+    """
+    Run UMAP on the scaled data.
+
+    Cached: UMAP only runs again when the data or a UMAP setting changes.
+    Changing labels or colours only redraws the plot.
+
+    Returns:
+        np.ndarray: The embedding, one row per sample.
+    """
+    return ct.apply_umap(scaled, neigh, min_dist, ncomp, metric, seed)
+
+
+def run_umap_and_plot(df_norm):
+    """
+    Scale the data, run UMAP with the current form settings and show the plot.
+
+    The embedding is stored in st.session_state["df_dimred"] for HDBSCAN and
+    the final plot.
+
+    Args:
+        df_norm (pd.DataFrame): Data after the pretreatment step (e.g. SpImp).
+    """
+    scaled = scale_umap(df_norm)
+    embedding = compute_umap(scaled,
+                             st.session_state["umap_neigh"],
+                             st.session_state["umap_min_dist"],
+                             st.session_state["umap_ncomp"],
+                             st.session_state["umap_metric"],
+                             st.session_state["umap_seed"])
+    st.session_state["df_dimred"] = embedding
+    fig = v.dim_red_visual(embedding[:, 0], embedding[:, 1], 'Labels', 'UMAP')
+    st.plotly_chart(fig)
+
+
+def clusters_match_data():
+    """
+    Check that the stored HDBSCAN result belongs to the data shown now.
+
+    HDBSCAN runs on the UMAP embedding (UMAP first) or on the pretreated data
+    (HDBSCAN first). If that data has changed since, e.g. after new UMAP
+    settings or a new seed, the stored cluster labels describe old data.
+
+    Returns:
+        bool: True if HDBSCAN was run on exactly the current data.
+    """
+    clustered = st.session_state["clustered_data"]
+    if clustered is None:
+        return False
+    if st.session_state["method"] == "UMAP":
+        current = np.asarray(st.session_state["df_dimred"])
+    else:
+        current = st.session_state["df_norm"].astype(float).values
+    return np.array_equal(clustered, current, equal_nan=True)
 
 # _____________________________________________________________________________
 
@@ -304,16 +360,7 @@ if st.session_state["step_2_ok"]:
         
         if st.session_state["step_3_2_ok"]:
             st.warning("Data is normalised with StandardScaler before applying UMAP")
-            scaled_dimred = scale_umap(st.session_state["df_norm"])
-            
-            umap_paras = [st.session_state["umap_neigh"], st.session_state["umap_min_dist"],
-                     st.session_state["umap_ncomp"], st.session_state["umap_metric"]]
-            
-            fig_umap, df_dimred = plot_umap(scaled_dimred, umap_paras, 
-                                  st.session_state["custom_group_colors"],
-                                  st.session_state["cluster_label"])
-            st.session_state["df_dimred"] = df_dimred # ndarray values
-            st.plotly_chart(fig_umap)
+            run_umap_and_plot(st.session_state["df_norm"])
             st.session_state["step_3_fig_ok"] = True
             
     elif st.session_state["method"] == "HDBSCAN":
@@ -325,10 +372,11 @@ if st.session_state["step_2_ok"]:
             vals = st.session_state["df_norm"].astype(float).values
             # Extract the raw label string from the list wrapper
             label_col = st.session_state['main_label'][0] if isinstance(st.session_state['main_label'], list) else st.session_state['main_label']
-            ct.clustering(vals, 
+            ct.clustering(vals,
                           st.session_state['df_raw'][label_col],
                           st.session_state["cluster_label"])
-            
+            st.session_state["clustered_data"] = vals
+
             
             with col_step1_1:
                 st.success("clustering completed")
@@ -343,9 +391,10 @@ if st.session_state["step_3_fig_ok"] or st.session_state["step_3_3_ok"]:
         with col_step2_1:
             submit_button_4 = f.hdbscan_params_form()
         if submit_button_4 and st.session_state["df_dimred"] is not None:
-            ct.clustering(st.session_state["df_dimred"], 
+            ct.clustering(st.session_state["df_dimred"],
                           st.session_state['df_raw'][st.session_state['main_label']],
                           st.session_state["cluster_label"])
+            st.session_state["clustered_data"] = st.session_state["df_dimred"]
             st.session_state["step_4_fig_ok"] = True
                       
     else:
@@ -354,18 +403,18 @@ if st.session_state["step_3_fig_ok"] or st.session_state["step_3_3_ok"]:
         st.session_state["umap_neigh"] = umap_neigh
         st.session_state["umap_min_dist"] = umap_min_dist
         st.session_state["umap_ncomp"] = ncomp
-        scaled_dimred = scale_umap(st.session_state["df_norm"])
-        umap_paras = [st.session_state["umap_neigh"], st.session_state["umap_min_dist"],
-                 st.session_state["umap_ncomp"], st.session_state["umap_metric"]]
-        fig_umap, df_dimred = plot_umap(scaled_dimred, umap_paras, 
-                                  st.session_state["custom_group_colors"],
-                                  st.session_state["cluster_label"])
-        st.session_state["df_dimred"] = df_dimred
-        st.plotly_chart(fig_umap)
+        run_umap_and_plot(st.session_state["df_norm"])
         st.session_state["step_4_fig_ok"] = True
-        
 
-if st.session_state["step_4_fig_ok"]:
+
+# Only show the final plot if the clusters belong to the data shown now
+clusters_are_current = st.session_state["step_4_fig_ok"] and clusters_match_data()
+if st.session_state["step_4_fig_ok"] and not clusters_are_current:
+    st.info("The clustering no longer matches the data (the data or the UMAP "
+            "settings have changed). Press Submit under HDBSCAN parameters to "
+            "cluster again.")
+
+if clusters_are_current:
     col_step2_1, col_step2_2 = st.columns(2)
     with col_step2_2:
         l, l_button = f.select_label()

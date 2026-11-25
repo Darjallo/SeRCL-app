@@ -213,24 +213,27 @@ def normal(df, method):
         return df
 
 
-def apply_umap(vals, neigh, min_dist, ncomp, m):
+def apply_umap(vals, neigh, min_dist, ncomp, m, seed=None):
+    """
+    Project the data to fewer dimensions with UMAP.
+
+    Args:
+        vals (pd.DataFrame or np.ndarray): Scaled data, one row per sample.
+        neigh (int): Number of neighbours (n_neighbors).
+        min_dist (float): Minimum distance between points in the embedding.
+        ncomp (int): Number of dimensions of the embedding.
+        m (str): Distance metric, e.g. "euclidean".
+        seed (int or None): Random seed. The same seed, data and settings give
+            the same embedding. None gives a different embedding on every run.
+            (With a seed, UMAP uses one CPU core, so it is somewhat slower.)
+
+    Returns:
+        np.ndarray: The embedding, one row per sample, ncomp columns.
+    """
     reducer = umap.UMAP(n_neighbors=neigh, min_dist=min_dist,
-                        n_components=ncomp, metric=m)
+                        n_components=ncomp, metric=m, random_state=seed)
     embedding = reducer.fit_transform(vals)
     return embedding # ndarray
-
-def dim_reduction(vals): 
-    dataprep = "UMAP"  # check if alternatives are needed
-    if dataprep == 'UMAP':
-        neigh = st.session_state["umap_neigh"]
-        min_dist = st.session_state["umap_min_dist"]
-        ncomp = st.session_state["umap_ncomp"]
-        metric = st.session_state["umap_metric"]
-        embedding = apply_umap(vals, neigh, min_dist, ncomp, metric)
-        # figure
-        fig = v.dim_red_visual(embedding[:, 0], embedding[:, 1], 'Labels', 'UMAP')
-        
-        return fig, embedding
 
 def group_naming(groups):
     # input: list where each entry has letters and id number
