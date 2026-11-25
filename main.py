@@ -105,9 +105,10 @@ def file_upload(uploaded_file):
         uploaded_file (file): The uploaded file object.
         
     Returns:
-        pd.DataFrame: Processed DataFrame or None
+        pd.DataFrame: Processed DataFrame or None; if the file cannot be
+        read, the error message as text (shown to the user).
     """
-  
+
     if not uploaded_file:
         return None
     if not ct.file_format_verification(uploaded_file):
@@ -116,7 +117,7 @@ def file_upload(uploaded_file):
         df = ct.file2df(uploaded_file)
         return df
     except Exception as e:
-        return f"error: {e}"
+        return str(e)
     
     
 
@@ -131,6 +132,17 @@ def file_vals_labels(df_raw, data_type, labels, metadata):
         df_vals = df_raw[cols_vals]
 
     return ct.treshold(df_vals) # convert negatives to 0
+
+
+@st.cache_data
+def filter_features(df, percent):
+    """
+    Apply the optional noise filter (ct.feature_tr).
+
+    Cached: it runs on every page update, so the result is reused as long
+    as the data and the percentage stay the same.
+    """
+    return ct.feature_tr(df, percent)
 
 
 @st.cache_data
@@ -307,7 +319,7 @@ if st.session_state["step_1_ok"]:
         percent, treshold_submit = f.treshold_form()
         #form treshold input 
         
-    st.session_state['df_vals'] = ct.feature_tr(st.session_state['df_vals_no_filter'], percent)
+    st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
     
     with col_tresh2:
         st.subheader(':blue[Filtered data:]')
@@ -345,9 +357,7 @@ if st.session_state["step_1_ok"]:
                 
             
                 # Visualization
-                if dataprep1 == "Other?":
-                    ct.display_other_plot()
-                elif dataprep1 == "SpImp":
+                if dataprep1 == "SpImp":
                     fig_splmp = v.splmp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)   
                     st.plotly_chart(fig_splmp)
                 else:

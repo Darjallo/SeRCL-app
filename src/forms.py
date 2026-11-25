@@ -82,7 +82,7 @@ def data_norm_form(max_val):
     
         # Select data normalisation algorithm
         dataprep1 = st.selectbox("Select an action", 
-                                 ["None", "SpImp", "Other?"], 
+                                 ["None", "SpImp"],
                                  index=None, # no option is selected initially
                                  )
        # max_val = len(df)

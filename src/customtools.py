@@ -10,11 +10,11 @@ import pandas as pd
 import numpy as np
 from sklearn.preprocessing import StandardScaler, normalize
 import umap
-import streamlit as st
-import matplotlib.pyplot as plt
 from sklearn.cluster import HDBSCAN
 
-from . import visual as v
+# This module only does calculations. It deliberately does not use
+# Streamlit, so it can be tested and reused outside the app; caching and
+# messages to the user live in main.py.
 
 
 def file_format_verification(uploaded_file):
@@ -56,84 +56,41 @@ def detect_separator(file):
 
 
 def file2df(uploaded_file):
-    if uploaded_file is not None:
-        try:
-            # Display message based on file type
-            if uploaded_file.name.endswith((".csv", ".txt")):
-                try:
-                    separator = detect_separator(uploaded_file)
-                    df = pd.read_csv(uploaded_file, sep=separator)
-                except Exception:
-                    st.error("Invalid data format.")
-                    df = pd.DataFrame()
-            elif uploaded_file.name.endswith(".xlsx"):
-                df = pd.read_excel(uploaded_file)
-            else:
-                pass
-                
-            return df
-        except Exception as e:
-            # Print the error type and message
-            print(f"An error occurred: {type(e).__name__} - {e}")
-            return pd.DataFrame()
-    
+    """
+    Read an uploaded .csv, .txt or .xlsx file into a table.
+
+    Args:
+        uploaded_file: The uploaded file (has a .name and can be read like
+            an open file), or None.
+
+    Returns:
+        pd.DataFrame or None: The table as it is in the file; None if no
+        file was given.
+
+    Raises:
+        ValueError: If the file is not .csv, .txt or .xlsx.
+        Exception: pandas' own error if the file cannot be read (e.g. a
+            damaged Excel file). The app shows its message to the user.
+    """
+    if uploaded_file is None:
+        return None
+    name = uploaded_file.name.lower()
+    if name.endswith((".csv", ".txt")):
+        separator = detect_separator(uploaded_file)
+        return pd.read_csv(uploaded_file, sep=separator)
+    if name.endswith(".xlsx"):
+        return pd.read_excel(uploaded_file)
+    raise ValueError(f"Unsupported file type: {uploaded_file.name}. "
+                     "Use a .csv, .txt or .xlsx file.")
+
+
 def german_df_processing(df):
     df_transformed = df.map(
         lambda x: float(x.replace(",", ".")) if isinstance(x, str) else x
     )
-    return df_transformed       
- 
-    
-def process_splmp(df, col):
-    """Handles the 'splmp' preprocessing step."""
-    max_val = len(df)
-    number = st.slider("Select a sample to display", min_value=1, max_value=max_val)
+    return df_transformed
 
-    if st.session_state['processed_splmp'] is None:
-        df_data = treshold(df, col)
-        df_norm = splmp(df_data)
-        st.session_state['processed_treshold'] = df_data
-        st.session_state['processed_splmp'] = df_norm
-    else:
-        df_data = st.session_state['processed_treshold']
-        df_norm = st.session_state['processed_splmp']
 
-    # Display the plot
-    v.splmp_plot(df_norm, number)
-    return df_norm, None
-
-#  Plot `splmp` Results
-# def splmp_plot(df_norm, number):
-#     """Plots original vs modified data."""
-#     fig, ax = plt.subplots(1, 2, figsize=(10, 5))
-#     df = st.session_state['df_vals']
-#     x = list(df.columns)
-#     y_original = df.iloc[number, :].tolist()
-#     y_modified = df_norm.iloc[number, :].tolist()
-
-#     ax[0].plot(x, y_original)
-#     ax[0].set_title('Original')
-#     ax[0].set_xlabel('X-Axis Label')
-#     ax[0].set_ylabel('Y-Axis Label')
-
-#     ax[1].plot(x, y_modified, 'r')
-#     ax[1].set_title('Modified')
-#     ax[1].set_xlabel('X-Axis Label')
-#     ax[1].set_ylabel('Y-Axis Label')
-
-#     plt.tight_layout()
-#     st.pyplot(fig)
-
-#  Handle "Other?" Option
-def display_other_plot():
-    """Displays a sample plot for the 'Other?' preprocessing option."""
-    fig, ax = plt.subplots()
-    x = np.arange(0, 10, 0.1)
-    y = np.cos(x)
-    ax.plot(x, y, '*r')
-    ax.set_title("Other")
-    st.pyplot(fig)
-    
 def treshold(df):
     
     # threshold above 0
@@ -141,7 +98,6 @@ def treshold(df):
 
     return df
  
-@st.cache_data
 def feature_tr(df, t):
     """
     normalize row-wise, the sum along the row is 1

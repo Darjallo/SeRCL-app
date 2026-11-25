@@ -45,6 +45,23 @@ def test_text_files_split_into_columns(separator, file_name):
     assert df["1.1"].tolist() == [2.5, 3.5]
 
 
+def test_unsupported_file_type_gives_clear_error():
+    """A file that is not .csv, .txt or .xlsx raises an error that says so."""
+    with pytest.raises(ValueError, match="Unsupported file type"):
+        ct.file2df(make_upload("some text", "data.pdf"))
+
+
+def test_damaged_excel_file_raises_error():
+    """
+    A file that cannot be read raises an error.
+
+    Before, the error was only printed to the console and an empty table
+    was returned, so the app silently showed nothing.
+    """
+    with pytest.raises(Exception):
+        ct.file2df(make_upload("this is not an Excel file", "data.xlsx"))
+
+
 def test_german_semicolon_file_with_decimal_commas():
     """
     A typical German export: semicolons between columns, commas in numbers.
