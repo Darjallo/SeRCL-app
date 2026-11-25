@@ -139,10 +139,14 @@ def umap_params_form():
                               min_value=1, value=2)
         # dimensionality of the reduced dimension space 
         
+        # Not offered because they crash on spectral data:
+        # 'haversine' only works for 2-column data (latitude/longitude);
+        # 'seuclidean' divides by each column's variance, which is 0 for
+        # all-zero columns (e.g. an excluded water region).
         metric = st.selectbox('Metric', ['euclidean', 'manhattan', 'chebyshev', 'minkowski', \
-                                         'canberra', 'braycurtis', 'haversine',\
-                                         'mahalanobis', 'wminkowski', 'seuclidean',\
-                                         'cosine', 'correlation'\
+                                         'canberra', 'braycurtis',\
+                                         'mahalanobis', 'wminkowski',\
+                                         'cosine', 'correlation',\
                                          'hamming', 'jaccard', 'dice', 'russellrao', 'kulsinski',\
                                          'rogerstanimoto', 'sokalmichener', 'sokalsneath', 'yule'],
                               help="Determines how the distances between the points in the multidimensional space are calculated.")

@@ -26,6 +26,9 @@ build/
 dist/
 *.egg-info/
 
+# Claude Code's app-launch settings (contain paths on this computer)
+.claude/launch.json
+
 # Operating-system and editor clutter
 .DS_Store
 Thumbs.db

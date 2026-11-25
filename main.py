@@ -28,6 +28,7 @@ st.set_page_config(layout="wide")
 
 
 import pandas as pd
+from matplotlib.colors import is_color_like
 import src.customtools as ct
 import src.forms as f
 import src.visual as v
@@ -381,10 +382,15 @@ if st.session_state["step_4_fig_ok"]:
                 selected_group_name = st.selectbox("Search for a label:", options=unique_groups)
             with col_drop2:
                 custom_color = st.text_input(f"Custom Color for :rainbow[{selected_group_name}]", value="", #label_visibility='collapsed',
-                                             help="Format: #000000")
-            # ckeck the color format
+                                             help="A hex code such as #1F77B4, or a colour name such as red")
+            # Only store colours the plot can draw; anything else would crash it
+            custom_color = custom_color.strip()
             if custom_color:
-                st.session_state["custom_group_colors"][selected_group_name]=custom_color
+                if is_color_like(custom_color):
+                    st.session_state["custom_group_colors"][selected_group_name] = custom_color
+                else:
+                    st.error(f"'{custom_color}' is not a colour. Use a hex code "
+                             "such as #1F77B4 or a colour name such as red.")
                 
                 
             # create dictionary with new colours, save to session state

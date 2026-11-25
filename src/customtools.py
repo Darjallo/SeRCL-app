@@ -24,20 +24,50 @@ def file_format_verification(uploaded_file):
     else:
         return False
 
+# Column separators recognised in .csv and .txt files. When two appear
+# equally often in the header line, the one listed first wins.
+CANDIDATE_SEPARATORS = ["\t", ";", ","]
+
+
+def detect_separator(file):
+    """
+    Guess the column separator of a text table from its header line.
+
+    Counts tabs, semicolons and commas in the first line and returns the
+    most frequent one. This also works for German files such as
+    "Sample;Group;9,000;8,856": every column needs a separator, but only
+    some headers contain a decimal comma, so semicolons always win.
+    (pandas' own automatic detection gets this case wrong.)
+
+    Args:
+        file: An open file, e.g. a Streamlit upload. It is rewound to the
+            start afterwards so it can be read in full.
+
+    Returns:
+        str: "\\t", ";" or ",".
+    """
+    file.seek(0)
+    first_line = file.readline()
+    file.seek(0)
+    if isinstance(first_line, bytes):
+        first_line = first_line.decode("utf-8", errors="replace")
+    counts = {sep: first_line.count(sep) for sep in CANDIDATE_SEPARATORS}
+    return max(CANDIDATE_SEPARATORS, key=lambda sep: counts[sep])
+
+
 def file2df(uploaded_file):
     if uploaded_file is not None:
         try:
             # Display message based on file type
-            if uploaded_file.name.endswith(".csv"):
+            if uploaded_file.name.endswith((".csv", ".txt")):
                 try:
-                    df = pd.read_csv(uploaded_file, sep='\t')
-                except:
+                    separator = detect_separator(uploaded_file)
+                    df = pd.read_csv(uploaded_file, sep=separator)
+                except Exception:
                     st.error("Invalid data format.")
                     df = pd.DataFrame()
             elif uploaded_file.name.endswith(".xlsx"):
                 df = pd.read_excel(uploaded_file)
-            elif uploaded_file.name.endswith(".txt"):
-                df = pd.read_csv(uploaded_file, delimiter='\t')
             else:
                 pass
                 
