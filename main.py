@@ -189,6 +189,29 @@ def run_umap_and_plot(df_norm):
     st.plotly_chart(fig)
 
 
+def cluster_and_store(values):
+    """
+    Run HDBSCAN with the settings from the form and store the result.
+
+    Stores the cluster labels, their probabilities and the clustered data
+    (to check later whether the clusters still match the data shown).
+
+    Args:
+        values (np.ndarray): Data to cluster, one row per sample.
+    """
+    labels, probabilities = ct.run_hdbscan(
+        values,
+        min_cluster_size=st.session_state["hdbscan_min_cluster_size"],
+        min_samples=st.session_state["hdbscan_min_samples"],
+        epsilon=st.session_state["hdbscan_cluster_selection_epsilon"],
+        method=st.session_state["hdbscan_cluster_selection_method"],
+        allow_single_cluster=st.session_state["hdbscan_allow_single_cluster"],
+    )
+    st.session_state["class_categories"] = labels
+    st.session_state["class_proba"] = probabilities
+    st.session_state["clustered_data"] = values
+
+
 def clusters_match_data():
     """
     Check that the stored HDBSCAN result belongs to the data shown now.
@@ -369,13 +392,7 @@ if st.session_state["step_2_ok"]:
             
         if submit_button_3_3:
             st.session_state["step_3_3_ok"] = True
-            vals = st.session_state["df_norm"].astype(float).values
-            # Extract the raw label string from the list wrapper
-            label_col = st.session_state['main_label'][0] if isinstance(st.session_state['main_label'], list) else st.session_state['main_label']
-            ct.clustering(vals,
-                          st.session_state['df_raw'][label_col],
-                          st.session_state["cluster_label"])
-            st.session_state["clustered_data"] = vals
+            cluster_and_store(st.session_state["df_norm"].astype(float).values)
 
             
             with col_step1_1:
@@ -391,10 +408,7 @@ if st.session_state["step_3_fig_ok"] or st.session_state["step_3_3_ok"]:
         with col_step2_1:
             submit_button_4 = f.hdbscan_params_form()
         if submit_button_4 and st.session_state["df_dimred"] is not None:
-            ct.clustering(st.session_state["df_dimred"],
-                          st.session_state['df_raw'][st.session_state['main_label']],
-                          st.session_state["cluster_label"])
-            st.session_state["clustered_data"] = st.session_state["df_dimred"]
+            cluster_and_store(st.session_state["df_dimred"])
             st.session_state["step_4_fig_ok"] = True
                       
     else:

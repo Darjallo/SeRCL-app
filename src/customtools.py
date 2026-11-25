@@ -245,49 +245,34 @@ def group_naming(groups):
     unique_groups = [remove_numbers(g) for g in groups]    
     return unique_groups
 
-def clustering(vals, groups, l):
-    
-    # Force strict conversions to pure Python scalar primitives
-    min_cluster_size_scalar = int(st.session_state.get("hdbscan_min_cluster_size", 5))
-    min_samples_scalar = int(st.session_state.get("hdbscan_min_samples", 5))
-    
-    # If using cluster_selection_epsilon, ensure it is a plain float, NOT a numpy type
-    epsilon_scalar = float(st.session_state.get("hdbscan_cluster_selection_epsilon", 0.5))
-    
-    # Pass these clean primitives to the instance builder
+def run_hdbscan(values, min_cluster_size=5, min_samples=5, epsilon=0.5,
+                method="eom", allow_single_cluster=False):
+    """
+    Cluster the samples with HDBSCAN.
+
+    Args:
+        values (np.ndarray): Data to cluster, one row per sample (e.g. the
+            UMAP embedding or the SpImp data).
+        min_cluster_size (int): Smallest group of samples that counts as a cluster.
+        min_samples (int): How conservative the clustering is; higher values
+            mark more samples as noise.
+        epsilon (float): Clusters closer than this distance are merged
+            (cluster_selection_epsilon).
+        method (str): How clusters are selected: "eom" (Excess of Mass) or "leaf".
+        allow_single_cluster (bool): Allow the result to be one single cluster.
+
+    Returns:
+        tuple: (labels, probabilities), one value per sample. labels holds the
+        cluster number (-1 = noise); probabilities how strongly each sample
+        belongs to its cluster (0 to 1).
+    """
+    # HDBSCAN needs plain Python numbers; numpy number types caused errors
+    # before, so every setting is converted explicitly.
     hdb = HDBSCAN(
-        min_cluster_size=min_cluster_size_scalar,
-        min_samples=min_samples_scalar,
-        cluster_selection_epsilon=epsilon_scalar,
-        cluster_selection_method=str(st.session_state.get("hdbscan_cluster_selection_method", "eom")),
-        allow_single_cluster=bool(st.session_state.get("hdbscan_allow_single_cluster", False))
-    ).fit(vals)
-
-    # hdb = HDBSCAN(cluster_selection_epsilon=st.session_state["hdbscan_cluster_selection_epsilon"], 
-    #               min_cluster_size = st.session_state["hdbscan_min_cluster_size"],
-    #               min_samples=st.session_state["hdbscan_min_samples"],
-    #               cluster_selection_method=st.session_state["hdbscan_cluster_selection_method"],
-    #               allow_single_cluster=st.session_state["hdbscan_allow_single_cluster"]
-    #               ).fit(vals) 
-    labels = hdb.labels_ 
-    #st.write(labels)
-    st.session_state["class_categories"] = labels
-    probabilities = hdb.probabilities_
-    st.session_state["class_proba"] = probabilities
-    
-    #v.clustering_visual(vals[:,0], vals[:,1], "HDBSCAN", l)
-    
-   # final_table = pd.DataFrame(st.session_state["df_dimred"])
-    #st.write(type(labels))
-    # #final_table['category'] = labels
-    # #final_table['probability'] = probabilities
-    # #st.session_state["df_clust"] = final_table
-    
-    pass
-    
-   
-       
-
-
-
-    
+        min_cluster_size=int(min_cluster_size),
+        min_samples=int(min_samples),
+        cluster_selection_epsilon=float(epsilon),
+        cluster_selection_method=str(method),
+        allow_single_cluster=bool(allow_single_cluster),
+    ).fit(values)
+    return hdb.labels_, hdb.probabilities_

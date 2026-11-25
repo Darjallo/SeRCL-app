@@ -11,8 +11,6 @@ Used by two other files:
 """
 
 from pathlib import Path
-from types import SimpleNamespace
-from unittest import mock
 
 import pandas as pd
 
@@ -30,11 +28,11 @@ NOISE_PERCENT = 5  # optional noise filter; the app's default is 0 (filter off)
 UMAP_SETTINGS = {"neigh": 10, "min_dist": 0.5, "ncomp": 2, "m": "euclidean"}
 UMAP_SEED = 42
 HDBSCAN_SETTINGS = {
-    "hdbscan_min_cluster_size": 5,
-    "hdbscan_min_samples": 5,
-    "hdbscan_cluster_selection_epsilon": 0.5,
-    "hdbscan_cluster_selection_method": "eom",
-    "hdbscan_allow_single_cluster": False,
+    "min_cluster_size": 5,
+    "min_samples": 5,
+    "epsilon": 0.5,
+    "method": "eom",
+    "allow_single_cluster": False,
 }
 
 
@@ -76,26 +74,14 @@ def run_hdbscan(values):
     """
     Run the app's HDBSCAN function with HDBSCAN_SETTINGS.
 
-    The app's clustering() reads its settings from st.session_state (the
-    app's memory) and writes the results back there. That memory only exists
-    while the app runs in Streamlit, so here a plain dictionary stands in for
-    it. This workaround disappears once the processing functions take
-    arguments instead (clean-up Step 3).
-
     Args:
         values (np.ndarray): Data to cluster, one row per sample.
 
     Returns:
         pd.DataFrame: Columns "label" (-1 = noise) and "probability".
     """
-    fake_session_state = dict(HDBSCAN_SETTINGS)
-    fake_streamlit = SimpleNamespace(session_state=fake_session_state)
-    with mock.patch.object(ct, "st", fake_streamlit):
-        ct.clustering(values, None, None)
-    return pd.DataFrame({
-        "label": fake_session_state["class_categories"],
-        "probability": fake_session_state["class_proba"],
-    })
+    labels, probabilities = ct.run_hdbscan(values, **HDBSCAN_SETTINGS)
+    return pd.DataFrame({"label": labels, "probability": probabilities})
 
 
 def run_pipeline():
