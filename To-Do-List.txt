@@ -98,6 +98,11 @@ checked against the current code on the test data.
   - The start column went back to 2 when a file with another number
     of columns was loaded. Now it is kept (limited to the new file).
   Tests: tests/test_loading.py and tests/test_app.py.
+- Note 6: the min_samples label said "minimum amount of samples in a
+  cluster", but scikit-learn's min_samples is the k of the k-th nearest
+  neighbour used to estimate density. Now: "Select min. samples
+  (neighbours needed for a dense region)" with a help text, and "Min
+  samples (density)" under the final plot.
 
 2b. Still open
 
@@ -152,12 +157,6 @@ Metrics (note 8 - for discussion; the colleague calls it a starting point)
   data, where 0 means "no signal"). Linked to point 1.
 
 HDBSCAN and cluster quality
-- Note 6: the label "Select minimum amount of samples in a cluster" is
-  wrong for min_samples. scikit-learn defines it as the k of the k-th
-  nearest neighbour used to estimate density (higher = more conservative,
-  more noise); it is not a minimum cluster size (verified in the
-  scikit-learn documentation). Rename it in the form and in the text
-  under the final plot ("Min N of samples in a cluster").
 - Last line of the notes: add a cluster quality score, e.g. the
   silhouette score (computed on the UMAP map, without noise points).
   NB: the silhouette score favours round clusters; for HDBSCAN a
@@ -296,9 +295,13 @@ Title and logos
   (numpy 2.0.1), which only installs on Python 3.9-3.12. Check in the
   app's settings on share.streamlit.io that Python 3.12 is selected
   before deploying the cleaned-up version.
-- UMAP fails with fewer than 4 samples (its spectral start needs more
-  points); the app does not warn about this yet.
-- Error message for unreadable files comes straight from pandas and is
-  technical; make it friendlier.
+- DONE: UMAP's start needs at least 2 more samples than components
+  (tested). Tables with fewer than 4 samples get a message at the
+  column settings, and the number of components is limited to
+  samples - 2 (it had no upper limit; e.g. 5 samples with 4 components
+  crashed).
+- DONE: unreadable files get a plain message (what to check), with
+  pandas' message below as "Technical details"; a file read as one
+  column gets a hint about separators.
 - 110 code lines are longer than 79 characters (mostly help texts);
   decide on a line-length limit (PEP 8 allows up to 99/100 for a team).

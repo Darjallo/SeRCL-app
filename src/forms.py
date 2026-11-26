@@ -146,6 +146,26 @@ def data_norm_form(max_val):
 # Smallest number of neighbours and components UMAP accepts in this app
 MIN_NEIGHBOURS = 2
 MIN_COMPONENTS = 2
+# UMAP's starting layout needs at least 2 more samples than components
+# (tested: 4 samples work with 2 components, 3 samples fail), so the app
+# needs at least 4 samples.
+MIN_SAMPLES = MIN_COMPONENTS + 2
+
+
+def max_components(n_samples):
+    """
+    Largest number of UMAP components (dimensions) for n_samples samples.
+
+    UMAP's starting layout (spectral embedding) fails unless there are at
+    least 2 more samples than components, e.g. 5 samples allow at most 3.
+
+    Args:
+        n_samples (int): Number of samples.
+
+    Returns:
+        int: The maximum, but never below MIN_COMPONENTS.
+    """
+    return max(n_samples - 2, MIN_COMPONENTS)
 
 
 def neighbour_slider_range(n_samples):
@@ -174,8 +194,8 @@ def umap_params_form():
     Show the UMAP settings and store them in st.session_state.
 
     Stores umap_neigh, umap_min_dist, umap_ncomp, umap_metric and umap_seed.
-    See neighbour_slider_range for the neighbours slider; the number of
-    components is at least 2 (the plots show the first two).
+    See neighbour_slider_range for the neighbours slider and max_components
+    for the largest number of components (at least 2).
 
     Returns:
         bool: True when Submit was pressed.
@@ -196,8 +216,12 @@ def umap_params_form():
         # controls how tightly UMAP is allowed to pack points together
 
         ncomp = st.number_input("Number of components (dimensions)",
-                                min_value=MIN_COMPONENTS, value=2,
-                                help="At least 2. The plots show the first two components.")
+                                min_value=MIN_COMPONENTS,
+                                max_value=max_components(len(st.session_state['df_vals'])),
+                                value=2,
+                                help="At least 2, and at most the number of samples minus 2 "
+                                     "(UMAP needs this to start). Above the plots you choose "
+                                     "which two components are shown.")
         # dimensionality of the reduced dimension space
 
         # Not offered because they crash on spectral data:
@@ -246,11 +270,16 @@ def hdbscan_params_form():
         min_cluster_size = st.slider("Select the minimum cluster size",
                                      min_value=2, max_value=20,
                                      help="Sets the smallest group of samples for it to be considered a cluster.")
-        min_samples = st.slider("Select minimum amount of samples in a cluster",
+        # Not a minimum cluster size (note 6): scikit-learn's min_samples is
+        # the k of the k-th nearest neighbour used to estimate density.
+        min_samples = st.slider("Select min. samples (neighbours needed for a dense region)",
                                 min_value=1, max_value=20,
-                                help="Controls how conservative the clustering will be.\
-                                         Low values: Tends to include all samples in a cluster.\
-                                        High values: will mark more and more samples as being “noise” not including them in a cluster.")
+                                help="How many close neighbours a sample needs to lie in a "
+                                     "dense region; HDBSCAN builds clusters from dense regions "
+                                     "(scikit-learn: min_samples). It is not a minimum cluster "
+                                     "size. Low values: more samples end up in clusters. High "
+                                     "values: more conservative, more samples are marked as "
+                                     "noise.")
         cluster_selection_epsilon = st.slider("Select cluster selection epsilon",
                                               min_value=0.0, max_value=1.0, value=0.5,
                                               help="This parameter affects the cluster merging, being the minimum distance for two clusters to be \

@@ -1,7 +1,9 @@
 """Tests for the rules behind the input forms (src.forms)."""
 
+import numpy as np
 import pytest
 
+import src.customtools as ct
 import src.forms as f
 
 
@@ -26,3 +28,33 @@ def test_neighbour_slider_is_always_valid(n_samples):
     assert minimum >= 2
     assert minimum < maximum
     assert minimum <= default <= maximum
+
+
+@pytest.mark.parametrize("n_samples, expected", [(4, 2), (5, 3), (6, 4), (100, 98)])
+def test_max_components(n_samples, expected):
+    """At most 2 components fewer than samples."""
+    assert f.max_components(n_samples) == expected
+
+
+@pytest.mark.parametrize("n_samples", [4, 5, 6])
+def test_max_components_matches_umap(n_samples):
+    """
+    UMAP runs with the maximum number of components and fails with one more.
+
+    The failure shows when all samples are linked in one neighbour graph
+    (here: every sample is a neighbour of every other one); then UMAP's
+    starting layout needs 2 more samples than components.
+    """
+    values = np.random.default_rng(0).random((n_samples, 6))
+    most = f.max_components(n_samples)
+
+    for neighbours in (2, n_samples - 1):
+        embedding = ct.apply_umap(values, neighbours, 0.5, most, "euclidean", seed=1)
+        assert embedding.shape == (n_samples, most)
+    with pytest.raises(TypeError):
+        ct.apply_umap(values, n_samples - 1, 0.5, most + 1, "euclidean", seed=1)
+
+
+def test_at_least_four_samples():
+    """The smallest data set UMAP can map in 2 dimensions."""
+    assert f.MIN_SAMPLES == 4

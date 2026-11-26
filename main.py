@@ -361,7 +361,7 @@ def hdbscan_info():
     """The HDBSCAN settings to print below the final plot, {name: value}."""
     return {
         "Min cluster size": st.session_state["hdbscan_min_cluster_size"],
-        "Min N of samples in a cluster": st.session_state["hdbscan_min_samples"],
+        "Min samples (density)": st.session_state["hdbscan_min_samples"],
         "Epsilon": st.session_state["hdbscan_cluster_selection_epsilon"],
         "Method": st.session_state["hdbscan_cluster_selection_method"],
         "Single cluster": st.session_state["hdbscan_allow_single_cluster"],
@@ -526,9 +526,19 @@ if submit_button_1 and uploaded_file:
         st.session_state['file_name'] = uploaded_file.name
         st.session_state['data_type'] = data_type
         if len(result.columns) == 1:
-            st.error('Check data format. The data must contain at least one column with labels or metadata.')
+            with col_upl_1:
+                st.error("The file was read as a single column. Check that the "
+                         "columns are separated by tabs, semicolons or commas, and "
+                         "that at least one column with labels or metadata comes "
+                         "before the measurements.")
     else:
-        st.error(f"Error reading the file: {result}")
+        # A plain explanation first; the technical message helps experts
+        with col_upl_1:
+            st.error("The file could not be read. Check that it is an Excel table "
+                     "(.xlsx) or a text table (.csv, .txt), that it is not damaged or "
+                     "password-protected, and that the first row holds the column "
+                     "names.")
+            st.caption(f"Technical details: {result}")
 
 
 if len(st.session_state['df_raw']) > 0:
@@ -550,6 +560,9 @@ if len(st.session_state['df_raw']) > 0:
         if main_label[0] is None:
             problems.insert(0, "Choose the main label: the column whose values "
                                "colour the points in the plots.")
+        if len(df_raw) < f.MIN_SAMPLES:
+            problems.append(f"The table has {len(df_raw)} sample(s) (rows); UMAP "
+                            f"needs at least {f.MIN_SAMPLES}.")
 
         if problems:
             st.session_state["step_1_ok"] = False  # hide the later steps

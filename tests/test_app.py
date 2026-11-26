@@ -141,3 +141,16 @@ def test_start_column_is_kept_for_the_next_file(uploaded):
     uploaded.run()
     assert uploaded.number_input(key=START_COLUMN).value == 3
     assert not uploaded.exception
+
+
+def test_too_few_samples_give_a_message_not_a_crash(uploaded):
+    """UMAP needs at least 4 samples: a table with 3 gets a message at once."""
+    uploaded.session_state["df_raw"] = raw_table().head(3)
+    uploaded.run()
+    uploaded.number_input(key=START_COLUMN).set_value(4).run()
+    widget(uploaded.selectbox, MAIN_LABEL).set_value("Year")
+    submit(uploaded, "confirm_form")
+
+    assert not uploaded.exception
+    assert any("UMAP needs at least 4" in text for text in error_texts(uploaded))
+    assert not uploaded.session_state["step_1_ok"]
