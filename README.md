@@ -155,7 +155,9 @@ the settings of a step.
      minus 2 (UMAP needs this to start). Above the UMAP plot and the final
      plot you choose which dimension is shown on the x and on the y axis
      (UMAP 1, UMAP 2, ...); the axis titles say which one is shown.
-   - *Metric*: how distances between samples are measured (default: euclidean).
+   - *Metric*: how distances between samples are measured: euclidean
+     (default), manhattan, chebyshev, canberra, cosine or correlation; the
+     help text (ⓘ) says when to use each.
    - *Random seed*: see [Reproducibility](#6-reproducibility).
 6. **HDBSCAN** (finding groups). Set the minimum cluster size and the other
    settings, and press Submit. *Min. samples* is how many close neighbours

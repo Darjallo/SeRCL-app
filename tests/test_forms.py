@@ -58,3 +58,25 @@ def test_max_components_matches_umap(n_samples):
 def test_at_least_four_samples():
     """The smallest data set UMAP can map in 2 dimensions."""
     assert f.MIN_SAMPLES == 4
+
+
+def test_metric_list():
+    """The metrics offered for UMAP (note 8), euclidean first (the default)."""
+    assert list(f.UMAP_METRICS) == ["euclidean", "manhattan", "chebyshev",
+                                    "canberra", "cosine", "correlation"]
+    assert all(f"**{name}**" in f.metric_help() for name in f.UMAP_METRICS)
+
+
+@pytest.mark.parametrize("metric", list(f.UMAP_METRICS))
+def test_every_offered_metric_runs_on_spimp_data(metric):
+    """Each metric gives a map for the example file after SpImp and scaling."""
+    from tests import pipeline
+
+    measurements = pipeline.load_measurements(pipeline.EXAMPLE_FILE)
+    scaled = ct.normal(ct.spimp(ct.normalise_rows_and_threshold(measurements, 5)),
+                       "StandardScaler")
+
+    embedding = ct.apply_umap(scaled.to_numpy(), 10, 0.5, 2, metric, seed=42)
+
+    assert embedding.shape == (len(measurements), 2)
+    assert np.isfinite(embedding).all()

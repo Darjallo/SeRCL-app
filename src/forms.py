@@ -182,6 +182,39 @@ def max_components(n_samples):
     return max(n_samples - 2, MIN_COMPONENTS)
 
 
+# Distance measures offered for UMAP, with a note on when to use each one
+# (note 8). Not offered any more:
+# - binary metrics (hamming, jaccard, dice, ...): they only see zero /
+#   non-zero, but after StandardScaler almost no value is 0;
+# - braycurtis: meant for non-negative data, scaled data are not;
+# - wminkowski: needs weights the app does not set;
+# - minkowski: without a power p it gives the same map as euclidean;
+# - mahalanobis: failed on a colleague's data set;
+# - seuclidean, haversine: crash on this data (seuclidean divides by each
+#   variable's variance, which is 0 for a constant variable, e.g. after
+#   SpImp; haversine only works for latitude/longitude).
+UMAP_METRICS = {
+    "euclidean": "straight-line distance; the usual choice (default).",
+    "manhattan": "sum of the absolute differences; less driven by a few "
+                 "large differences.",
+    "chebyshev": "the largest difference in any one variable; driven by a "
+                 "single variable.",
+    "canberra": "each difference relative to the size of the values; "
+                "small values count as much as large ones.",
+    "cosine": "angle between two samples: compares the shape of the "
+              "profiles, not their overall size.",
+    "correlation": "1 - Pearson correlation: compares the shape of the "
+                   "profiles, ignoring offset and scale.",
+}
+
+
+def metric_help():
+    """Help text of the metric choice: one line per metric (Markdown list)."""
+    lines = [f"- **{name}**: {note}" for name, note in UMAP_METRICS.items()]
+    return ("How the distance between two samples is measured (after "
+            "scaling):\n\n" + "\n".join(lines))
+
+
 def neighbour_slider_range(n_samples):
     """
     Minimum, maximum and default of the UMAP "number of neighbors" slider.
@@ -238,18 +271,9 @@ def umap_params_form():
                                      "which two components are shown.")
         # dimensionality of the reduced dimension space
 
-        # Not offered because they crash on spectral data:
-        # 'haversine' only works for 2-column data (latitude/longitude);
-        # 'seuclidean' divides by each column's variance, which is 0 for
-        # all-zero columns (e.g. an excluded water region).
-        metric = st.selectbox('Metric', ['euclidean', 'manhattan', 'chebyshev', 'minkowski',
-                                         'canberra', 'braycurtis',
-                                         'mahalanobis', 'wminkowski',
-                                         'cosine', 'correlation',
-                                         'hamming', 'jaccard', 'dice', 'russellrao', 'kulsinski',
-                                         'rogerstanimoto', 'sokalmichener', 'sokalsneath', 'yule'],
-                              help="Determines how the distances between the points in the multidimensional space are calculated.")
-        # how distance is computed
+        # How distance is computed; see UMAP_METRICS for the list and why
+        # other metrics are not offered
+        metric = st.selectbox('Metric', list(UMAP_METRICS), help=metric_help())
 
         seed = st.number_input("Random seed", min_value=0, max_value=2**32 - 1,
                                value=st.session_state["umap_seed"], step=1,

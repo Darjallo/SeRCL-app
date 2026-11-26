@@ -127,6 +127,16 @@ checked against the current code on the test data.
   - Code: noise_filter() is now normalise_rows_and_threshold(), the
     form is threshold_form(); the report section is "1. Row
     normalisation and threshold".
+- Note 8, metric list: now euclidean (default), manhattan, chebyshev,
+  canberra, cosine and correlation, with a note on each in the help
+  text. Removed: the binary metrics (after StandardScaler almost no
+  value is 0), braycurtis (needs non-negative data), wminkowski (needs
+  weights), mahalanobis (failed on the colleague's data), minkowski
+  (without a power p it gave exactly the same map as euclidean,
+  tested). seuclidean stays out: it still crashes after SpImp
+  (division by zero, tested). Every offered metric is tested on the
+  example file (tests/test_forms.py). Results with these metrics are
+  unchanged.
 
 2b. Still open
 
@@ -153,23 +163,11 @@ UMAP settings and plots
   clusters; umap-learn's own default is 0.1 (verified). Changing the
   default changes default results.
 
-Metrics (note 8 - for discussion; the colleague calls it a starting point)
-- Binary metrics (hamming, jaccard, dice, russellrao, kulsinski,
-  rogerstanimoto, sokalmichener, sokalsneath, yule) only see zero /
-  non-zero; after StandardScaler almost nothing is zero, so they separate
-  nothing (measured on the test data).
-- Bray-Curtis is meant for non-negative data, but scaled data contain
-  negative values. wminkowski needs weights, which the app does not set.
-- Mahalanobis: the colleague got an error; it ran on our test data
-  (also with 20 samples x 60 variables). Check with their data set.
-- Suggested list: euclidean, manhattan, chebyshev, minkowski, canberra,
-  cosine, correlation, seuclidean, each with a short note on when to use
-  it. NB: seuclidean was removed because it divides by each variable's
-  variance and crashes when a variable is constant, which always happens
-  after SpImp when a variable is present in every sample.
+Metrics (note 8)
 - Longer term: offer metrics that fit the chosen normalisation and
   scaling (Bray-Curtis or binary metrics only make sense on unscaled
-  data, where 0 means "no signal"). Linked to point 1.
+  data, where 0 means "no signal"). Linked to point 1. (The list
+  itself is cleaned up, see 2a.)
 
 HDBSCAN and cluster quality
 - Last line of the notes: add a cluster quality score, e.g. the
