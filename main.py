@@ -22,6 +22,7 @@ import streamlit as st
 from matplotlib.colors import is_color_like
 
 import src.customtools as ct
+import src.export as ex
 import src.forms as f
 import src.visual as v
 
@@ -68,6 +69,12 @@ DEFAULT_STATES = {
     "cluster_label": '',
     "hover_label": '',
     "custom_group_colors": {},  # dictionary
+
+    # Remembered when each step is submitted, for the report (To-Do 3.9)
+    "file_name": "",
+    "data_type": "",  # "American" (decimal point) or "German" (decimal comma)
+    "metadata_columns": [],  # all columns before the measurements
+    "pretreatment_used": {},  # threshold, pretreatment and SpImp weights at Submit
 }
 
 
@@ -268,6 +275,48 @@ def hdbscan_info():
     }
 
 
+def analysis_report():
+    """
+    The .txt report of every step and setting (To-Do 3.9).
+
+    Collects the values remembered when each step was submitted and passes
+    them to ex.analysis_report, which writes the text.
+
+    Returns:
+        str: The report text.
+    """
+    ss = st.session_state
+    used = ss["pretreatment_used"]
+    main_label = ss["main_label"][0] if isinstance(ss["main_label"], list) else ss["main_label"]
+    settings = {
+        "file_name": ss["file_name"],
+        "data_type": ss["data_type"],
+        "n_samples": len(ss["df_raw"]),
+        "metadata_columns": ss["metadata_columns"],
+        "main_label": main_label,
+        "extra_labels": [c for c in ss["labels"] if c != main_label],
+        "threshold_percent": used.get("threshold_percent", "?"),
+        "pretreatment": used.get("pretreatment", "?"),
+        "spimp_weight_zero": used.get("spimp_weight_zero", "?"),
+        "n_variables": used.get("n_variables", "?"),
+        "umap": {
+            "n_neighbors": ss["umap_neigh"],
+            "min_dist": ss["umap_min_dist"],
+            "n_components": ss["umap_ncomp"],
+            "metric": ss["umap_metric"],
+            "random_state (seed)": ss["umap_seed"],
+        },
+        "hdbscan": {
+            "min_cluster_size": ss["hdbscan_min_cluster_size"],
+            "min_samples": ss["hdbscan_min_samples"],
+            "cluster_selection_epsilon": ss["hdbscan_cluster_selection_epsilon"],
+            "cluster_selection_method": ss["hdbscan_cluster_selection_method"],
+            "allow_single_cluster": ss["hdbscan_allow_single_cluster"],
+        },
+    }
+    return ex.analysis_report(settings, ss["class_categories"])
+
+
 def cluster_and_store(values):
     """
     Run HDBSCAN with the settings from the form and store the result.
@@ -365,6 +414,8 @@ if submit_button_1 and uploaded_file:
     result = file_upload(uploaded_file)
     if isinstance(result, pd.DataFrame):
         st.session_state['df_raw'] = result
+        st.session_state['file_name'] = uploaded_file.name
+        st.session_state['data_type'] = data_type
         if len(result.columns) == 1:
             st.error('Check data format. The data must contain at least one column with labels or metadata.')
     else:
@@ -382,6 +433,7 @@ if len(st.session_state['df_raw']) > 0:
     if submit_button_1_2:
         st.session_state['main_label'] = main_label
         st.session_state['labels'] = labels
+        st.session_state['metadata_columns'] = list(st.session_state['full_metadata'])
 
         df_vals = file_vals_labels(st.session_state['df_raw'], data_type, labels, metadata)
         st.session_state['df_vals_no_filter'] = df_vals
@@ -420,6 +472,13 @@ if st.session_state["step_1_ok"]:
     if submit_button_2:
         st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
         st.session_state["step_2_ok"] = True
+        weights = ct.spimp_weights(st.session_state['df_vals'])
+        st.session_state["pretreatment_used"] = {
+            "threshold_percent": percent,
+            "pretreatment": dataprep1,
+            "spimp_weight_zero": int((weights == 0).sum()),
+            "n_variables": len(weights),
+        }
 
     with col_norm_2:
         if st.session_state["step_2_ok"]:
@@ -523,14 +582,29 @@ if clusters_are_current:
         )
     st.plotly_chart(fig_hdbscan, use_container_width=True)
 
-    # Table of the results (UMAP coordinates, cluster, probability) to download
+    # Results table (metadata, HDBSCAN cluster, UMAP coordinates) and the
+    # report of all settings, to download (To-Do 3.8 and 3.9)
     with st.expander(label="Do you wish to display the data after processing and download it?", expanded=False):
         st.subheader("Projected data and its classification:")
-        st.write("Navigate to the right upper corner of the table to download it")
-        final_table = pd.DataFrame(st.session_state["df_dimred"])
-        final_table['category'] = st.session_state["class_categories"]
-        final_table['probability'] = st.session_state["class_proba"]
+        final_table = ex.results_table(
+            st.session_state["df_raw"][st.session_state["metadata_columns"]],
+            st.session_state["class_categories"],
+            st.session_state["class_proba"],
+            st.session_state["df_dimred"],
+        )
         st.dataframe(final_table)
+        st.write("HDBSCAN cluster: the same number as in the plot legend; -1 = noise.")
+        col_xlsx, col_csv, col_report = st.columns(3)
+        col_xlsx.download_button(
+            "Results table (.xlsx)", data=ex.to_excel_bytes(final_table),
+            file_name="SeRCl_results.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        col_csv.download_button(
+            "Results table (.csv)", data=ex.to_csv_bytes(final_table),
+            file_name="SeRCl_results.csv", mime="text/csv")
+        col_report.download_button(
+            "Report of all settings (.txt)", data=analysis_report().encode("utf-8"),
+            file_name="SeRCl_report.txt", mime="text/plain")
 
     # SVG export of the final plot
     if 'fig_hdbscan' in locals():

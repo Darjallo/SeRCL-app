@@ -162,8 +162,8 @@ Input checks (note 11)
 - The start column resets to 2 every time a file is loaded.
 
 Results table, legends and colours
-- Note 15: the results table has no sample ID or labels; rows can only
-  be matched to samples by their order. Add the main label / sample ID.
+- Note 15: the results table had no sample ID or labels. DONE with 3.8:
+  the table now starts with all metadata columns.
 - Note 12: more than 10 clusters -> marker shapes repeat. More than 10
   groups -> from the 11th group on, all groups get the same colour
   (verified: the tab10 palette has 10 colours). Many groups -> long
@@ -236,19 +236,20 @@ Export
     "config" setting to Plotly), with no kaleido or chromium. If that
     works, the separate SVG form, kaleido and chromium could be removed.
 3.8 Results table: all sample information, then clusters, then UMAP.
-                                                        [open - feature]
-    Today the table only has the UMAP coordinates, category and
-    probability. Wanted column order: all metadata columns (sample ID,
-    labels, ...), then the HDBSCAN cluster (category, probability), then
-    the UMAP dimensions (named UMAP1, UMAP2, ...). Linked: note 15.
-3.9 A .txt report with every step and setting, downloaded with the
-    results.                                            [open - feature]
-    Should list: date, app version, package versions, file name, data
-    type (decimal point/comma), first measurement column, labels, number
-    of samples and variables, threshold %, pretreatment (and how many
-    variables SpImp removed), scaling, UMAP settings (neighbours,
-    distance, components, metric, seed), HDBSCAN settings, and the
-    number of clusters and noise points.
+                                                                   [DONE]
+    The table now has all metadata columns, then "HDBSCAN cluster" (same
+    number as in the legend; -1 = noise) and "HDBSCAN probability", then
+    UMAP1, UMAP2, ... Download as .xlsx or .csv (UTF-8 with BOM, so Excel
+    shows umlauts). Also solves note 15.
+3.9 A .txt report with every step and setting.                     [DONE]
+    "Report of all settings (.txt)" lists: date, file name, decimal
+    separator, samples, metadata columns, measurement variables and first
+    measurement column, labels, threshold %, pretreatment and how many
+    variables SpImp removed, scaling, UMAP and HDBSCAN parameters (with
+    the library parameter names, incl. the seed), number of clusters and
+    noise points, Python and package versions. Values are remembered when
+    each step is submitted. Not included yet: an app version number (the
+    app has none; add one with the first release).
 
 Title and logos
 3.10 Dashboard title and logos.             [open - waiting for logo files]

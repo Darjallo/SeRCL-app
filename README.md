@@ -156,9 +156,13 @@ the settings of a step.
    - *Customise colours of the data*: give a group its own colour, as a hex
      code (`#1F77B4`) or a name (`red`).
    - *Do you wish to display the data after processing and download it?*:
-     the table of UMAP coordinates, cluster number (`category`, same numbers
-     as in the plot legend) and probability. Download it with the icon at the
-     top right of the table.
+     the results table, one row per sample: all metadata columns, then
+     `HDBSCAN cluster` (same number as in the plot legend; -1 = noise) and
+     `HDBSCAN probability`, then the UMAP coordinates (`UMAP1`, `UMAP2`, …).
+     Three buttons download it as **.xlsx** or **.csv**, and a **.txt
+     report** of every step and setting (file, threshold, pretreatment,
+     UMAP and HDBSCAN parameters including the seed, results, package
+     versions), e.g. for a lab notebook or the methods section of a paper.
    - *Define parameters of the svg image*: export the final plot as an SVG
      vector graphic for publications.
 
@@ -235,6 +239,7 @@ More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 ├── main.py                 # The Streamlit app: page layout and the steps
 ├── src/
 │   ├── customtools.py      # Calculations: file reading, noise filter, SpImp, UMAP, HDBSCAN
+│   ├── export.py           # Results table and the report of all settings
 │   ├── forms.py            # The input forms of each step
 │   └── visual.py           # The Plotly figures
 ├── tests/                  # Automated tests (see below)
@@ -244,8 +249,8 @@ More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 └── To-Do-List.txt          # Open points
 ```
 
-`customtools.py` and `visual.py` do not use Streamlit, so their functions
-can also be used in a script or notebook.
+`customtools.py`, `visual.py` and `export.py` do not use Streamlit, so their
+functions can also be used in a script or notebook.
 
 ### Running the tests
 

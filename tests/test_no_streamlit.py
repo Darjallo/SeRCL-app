@@ -35,7 +35,7 @@ def imported_modules(path):
     return names
 
 
-@pytest.mark.parametrize("file_name", ["customtools.py", "visual.py"])
+@pytest.mark.parametrize("file_name", ["customtools.py", "visual.py", "export.py"])
 def test_module_does_not_import_streamlit(file_name):
-    """Calculations (customtools.py) and figures (visual.py) work without Streamlit."""
+    """Calculations, figures and exports work without Streamlit."""
     assert "streamlit" not in imported_modules(SRC_DIR / file_name)
