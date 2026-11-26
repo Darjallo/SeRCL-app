@@ -10,23 +10,6 @@ Created on Wed Sep 25 16:01:27 2024
 import streamlit as st
 st.set_page_config(layout="wide")
 
-#______________________________________________________________________________
-# """
-# Pipeline:
-# 1) data entry
-# 2) pretreatment (different types of centering & standardization - 
-#                  including normalization, pareto scaling, medoid scaling, etc)
-# 3) feature selection (SpImp, Missing Values Ratio (MVR), Threshold Setting, 
-#                       Low Variance Filter, High Correlation Filter etc)
-# 4) dimension reduction (all the matrix factoring methods - PCA, LDA, MDS, NMDS, 
-#                         proximity matrix factoring, etc; then the embedding 
-#                         methods - UMAP, TriMAP, tSNE etc)
-# 5) clustering (K-means, K-medoids, various forms of hierachical clustering, 
-#                BIRCH, DBScan, HDBScan etc)
-# """
-#______________________________________________________________________________
-
-
 import random
 
 import numpy as np
@@ -42,23 +25,17 @@ DEFAULT_STATES = {
                            "df_raw": pd.DataFrame(), # original data from file
                            "main_label": [], 
                            "labels": [], # all colums names that can be used as labels
-                           "labeled_data": pd.DataFrame(), # data of the labels
                            "df_vals_no_filter": pd.DataFrame(), # measurements only
                            "df_vals": pd.DataFrame(), # after filtering
-                           "data_type": '',
-                           
-                           "processed_treshold": None, 
-                           "processed_splmp": None,
+
                            "step_1_ok": False,
                            "step_2_ok": False,
                            "step_3_2_ok": False, # umap 1 completed
                            "step_3_fig_ok": False, # figure is created
                            "df_norm": pd.DataFrame(),#normalised data (1 step)
-                           "df_scaled": pd.DataFrame(),#scaled data (1 step)
-                           
+
                            "df_dimred": [], # ndarray values
-                           "df_clust": pd.DataFrame(), #??
-                           
+
                            "umap_neigh": 15,
                            "umap_min_dist": 0.5,
                            "umap_ncomp": 2,
@@ -68,8 +45,6 @@ DEFAULT_STATES = {
                            # it in the UMAP form. It is shown on the final plot.
                            "umap_seed": random.randint(0, 99_999),
 
-                           "step_4_1_ok": False, # clustering alg selection
-                           "step_4_2_ok": False, # params for clustering
                            "step_4_fig_ok": False, # ready for the last step
                            
                            "hdbscan_min_cluster_size": 5,
@@ -107,8 +82,6 @@ def file_upload(uploaded_file):
 
     if not uploaded_file:
         return None
-    if not ct.file_format_verification(uploaded_file):
-        return "invalid_format"
     try:
         df = ct.file2df(uploaded_file)
         return df
@@ -302,7 +275,6 @@ with col_ttl_1:
     💡 If the decimal part is separated with a comma, select German data type.
     """)
 with col_ttl_2:
-    #st.title("")
     st.image("BfR_Logo.png", width=400, )
 
 #______________________________________________________________________________
@@ -316,7 +288,6 @@ with col_upl_1:
     # file formats csv, txt, xlsx
     
     data_type, uploaded_file, submit_button_1 = f.data_upload_form()
-    st.session_state['data_type'] = data_type
 
 if submit_button_1 and uploaded_file:
     result = file_upload(uploaded_file)
@@ -324,8 +295,6 @@ if submit_button_1 and uploaded_file:
         st.session_state['df_raw'] = result
         if len(result.columns) == 1:
             st.error('Check data format. The data must contain at least one column with labels or metadata.')
-    elif result == "invalid_format":
-        st.error("Invalid file format. Please upload a valid CSV or Excel file.")
     else:
         st.error(f"Error reading the file: {result}")
  
@@ -342,7 +311,6 @@ if len(st.session_state['df_raw'])>0:
     if submit_button_1_2:
         st.session_state['main_label'] = main_label
         st.session_state['labels'] = labels
-        st.session_state['labeled_data'] =st.session_state['df_raw'][labels]
 
         df_vals = file_vals_labels(st.session_state['df_raw'], data_type, labels, metadata)
         st.session_state['df_vals_no_filter'] = df_vals
@@ -414,12 +382,10 @@ if st.session_state["step_2_ok"]:
     st.divider()
     col_step1_1, col_step1_2 = st.columns(2)
     with col_step1_1:
-        umap_neigh, umap_min_dist, ncomp, submit_button_3_2 = f.umap_params_form()
+        # The form stores its settings in st.session_state itself
+        submit_button_3_2 = f.umap_params_form()
 
     if submit_button_3_2:
-        st.session_state["umap_neigh"] = umap_neigh
-        st.session_state["umap_min_dist"] = umap_min_dist
-        st.session_state["umap_ncomp"] = ncomp
         st.session_state["step_3_2_ok"] = True
 
     if st.session_state["step_3_2_ok"]:

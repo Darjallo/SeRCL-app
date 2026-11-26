@@ -17,13 +17,6 @@ from sklearn.cluster import HDBSCAN
 # messages to the user live in main.py.
 
 
-def file_format_verification(uploaded_file):
-    # st.error("Unsupported file format.")
-    if uploaded_file:
-        return True
-    else:
-        return False
-
 # Column separators recognised in .csv and .txt files. When two appear
 # equally often in the header line, the one listed first wins.
 CANDIDATE_SEPARATORS = ["\t", ";", ","]
@@ -128,7 +121,6 @@ def spimp(df):
     
     # Precompute constants and data needed for vectorized operations
     tot_smpl_nmbr = len(df)
-    #i_max = len(df.columns)  # Number of chemicals
 
     # Calculate x_j (sum of all elements in each row)
     x_j = df.sum(axis=1)
@@ -191,15 +183,6 @@ def apply_umap(vals, neigh, min_dist, ncomp, m, seed=None):
     embedding = reducer.fit_transform(vals)
     return embedding # ndarray
 
-def group_naming(groups):
-    # input: list where each entry has letters and id number
-    # output: list with only letters that are unique groups
-    def remove_numbers(input_string):
-        # Use a list comprehension to filter out numbers
-        result = ''.join([char for char in input_string if not char.isdigit()])
-        return result
-    unique_groups = [remove_numbers(g) for g in groups]    
-    return unique_groups
 
 def run_hdbscan(values, min_cluster_size=5, min_samples=5, epsilon=0.5,
                 method="eom", allow_single_cluster=False):

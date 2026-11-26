@@ -25,7 +25,7 @@ def data_upload_form():
         # Submit button
         submit_button = st.form_submit_button("Submit")
     # Return the collected values
-    return data_type, uploaded_file, submit_button #selected_data_type, 
+    return data_type, uploaded_file, submit_button
 
 
 # 1.2 metadata and labels
@@ -85,23 +85,12 @@ def data_norm_form(max_val):
                                  ["None", "SpImp"],
                                  index=None, # no option is selected initially
                                  )
-       # max_val = len(df)
         sample_idx = st.slider("Select a sample to display", 
                            min_value=0, max_value=max_val-1)
             
         # Submit button
         submit_button = st.form_submit_button("Submit")
     return dataprep1, sample_idx, submit_button
-
-def scaling_form(df):        
-    with st.form("scaling"):
-        st.write("### Scaling")
-        scaler = st.selectbox("Select scaling", 
-                              ["None", "StandardScaler", "Other?"], 
-                              index=None)            
-        submit_button = st.form_submit_button("Submit")
-    return scaler, submit_button
-   
 
 # 3 UMAP parameters
 def umap_params_form():
@@ -152,7 +141,7 @@ def umap_params_form():
         st.session_state["umap_metric"] = str(metric)
         st.session_state["umap_seed"] = int(seed)
         submit_button = st.form_submit_button("Submit")
-    return int(neigh), float(min_dist), int(ncomp), submit_button
+    return submit_button
 
 
 # 4 HDBSCAN parameters (run on the UMAP result)

@@ -128,13 +128,6 @@ def parameter_lines(title, settings):
     return [f"<b>{title}</b>"] + [f"{name} = {value}" for name, value in settings.items()]
 
 
-def custom_colors_shape(label):
-    """
-    if user wants custom colors and not filled data points
-
-    """
-    pass
-
 def square_fig(x, y):
     """
     Takes x and y values, defines the coordinates of a square frame around x and y
@@ -338,7 +331,6 @@ def spimp_plot(df, df_norm, number):
     plot sample before and after processing
     """
 
-    #df = st.session_state['df_vals']
     x = list(df.columns)
     y_original = df.iloc[number, :].tolist()
     y_modified = df_norm.iloc[number, :].tolist()
