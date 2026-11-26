@@ -77,15 +77,15 @@ checked against the current code on the test data.
 - Note 13, colour codes: an invalid colour shows a message instead of
   breaking the plot (ef5fdc1); changing a colour no longer re-runs UMAP
   (2d9ca71).
+- Note 9, SpImp turns data without zeros into all zeros (verified):
+  the app now shows an error at the SpImp step and above the UMAP map
+  when this happens, and otherwise says how many variables SpImp removes
+  (weight 0). The underlying question - SpImp needs zeros, real spectra
+  rarely have them - remains part of point 1 and notes 1 and 4.
 
 2b. Still open
 
 Pre-processing: make every step visible and a real choice
-- Note 9 - IMPORTANT. If no value is 0 (normal for real spectra when no
-  threshold is used), every variable is present in every sample, SpImp
-  gives every variable weight 0, and the whole table becomes 0. UMAP
-  still draws a map (a random arrangement) without any warning.
-  Verified. At least: warn when SpImp returns (almost) only zeros.
 - Notes 1 and 4: the "noise filter" always divides each sample by its
   row sum, even at 0 %, although the step is called "Optional"; there is
   no way to analyse the data without this normalisation. Suggestion:

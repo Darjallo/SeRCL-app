@@ -308,6 +308,31 @@ def clusters_match_data():
     current = np.asarray(st.session_state["df_dimred"])
     return np.array_equal(clustered, current, equal_nan=True)
 
+
+def show_spimp_weight_check(df_data):
+    """
+    Tell the user how many variables SpImp removes (weight 0).
+
+    A variable that is above 0 in every sample gets weight 0. If that is
+    true for every variable (no zeros anywhere, common for real spectra
+    without a threshold), the whole SpImp table is 0 and UMAP has nothing
+    to work with, so this is shown as an error.
+
+    Args:
+        df_data (pd.DataFrame): The data SpImp is applied to.
+    """
+    weights = ct.spimp_weights(df_data)
+    n_removed, n_total = int((weights == 0).sum()), len(weights)
+    if n_removed == n_total:
+        st.error(f"SpImp gives all {n_total} variables weight 0: every variable is "
+                 "above 0 in every sample, so the whole table after SpImp is 0. "
+                 "UMAP and HDBSCAN on this table show no real structure. SpImp "
+                 "needs zeros where a signal is absent, e.g. by setting the "
+                 "threshold above 0 %. Otherwise choose 'None'.")
+    elif n_removed > 0:
+        st.info(f"{n_removed} of {n_total} variables are above 0 in every sample. "
+                "SpImp gives them weight 0, so they do not contribute to UMAP.")
+
 # _____________________________________________________________________________
 
 
@@ -412,6 +437,7 @@ if st.session_state["step_1_ok"]:
 
                 # Visualization
                 if dataprep1 == "SpImp":
+                    show_spimp_weight_check(st.session_state['df_vals'])
                     fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
                     st.plotly_chart(fig_spimp)
                 else:
@@ -431,6 +457,10 @@ if st.session_state["step_2_ok"]:
 
     if st.session_state["step_3_2_ok"]:
         st.warning("Data is normalised with StandardScaler before applying UMAP")
+        if not np.any(st.session_state["df_norm"].to_numpy(dtype=float)):
+            st.error("The data after pretreatment are all 0, so this UMAP map "
+                     "shows no real structure. See the message at the "
+                     "pretreatment step above.")
         run_umap_and_plot(st.session_state["df_norm"])
         st.session_state["step_3_fig_ok"] = True
 

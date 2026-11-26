@@ -164,17 +164,11 @@ def spimp(df):
     Returns:
         pd.DataFrame: The SpImp values, same shape and columns as df.
     """
-    # Precompute constants and data needed for vectorized operations
-    tot_smpl_nmbr = len(df)
-
     # Calculate x_j (sum of all elements in each row)
     x_j = df.sum(axis=1)
 
-    # Calculate number of valid samples (elements > 0) for each column
-    nmbr_valid_smpl = (df > 0).sum(axis=0)
-
-    # Compute coefficient vector for all columns
-    coef = np.log10((1 + tot_smpl_nmbr) / (1 + nmbr_valid_smpl))
+    # Weight of each variable (column)
+    coef = spimp_weights(df)
 
     # Create a mask for rows where x_j != 0
     mask_nonzero = x_j != 0
@@ -192,6 +186,26 @@ def spimp(df):
 
     out_df = pd.DataFrame(data, columns=df.columns)
     return out_df
+
+
+def spimp_weights(df):
+    """
+    The SpImp weight of each variable: log10((N + 1) / (nt_j + 1)).
+
+    N is the number of samples and nt_j the number of samples with a value
+    > 0 in column j. A variable present (> 0) in every sample gets weight 0:
+    SpImp sets it to 0 everywhere. If no value in the table is 0, every
+    weight is 0 and the whole SpImp result is 0.
+
+    Args:
+        df (pd.DataFrame): Measurements, one row per sample.
+
+    Returns:
+        pd.Series: One weight per column (0 = removed by SpImp).
+    """
+    n_samples = len(df)
+    n_present = (df > 0).sum(axis=0)
+    return np.log10((1 + n_samples) / (1 + n_present))
 
 
 def normal(df, method):

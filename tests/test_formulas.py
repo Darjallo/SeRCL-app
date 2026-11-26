@@ -61,6 +61,32 @@ def test_spimp_variable_in_every_sample_gets_weight_zero():
     assert (ct.spimp(data)["v3"] == 0).all()
 
 
+def test_spimp_weights_by_hand():
+    """Same table as above: N = 3, nt = (2, 1, 3) -> log10(4/3), log10(4/2), log10(4/4)."""
+    data = table([[1, 1, 2],
+                  [3, 0, 1],
+                  [0, 0, 5]])
+
+    expected = [log10(4 / 3), log10(4 / 2), 0.0]
+
+    np.testing.assert_allclose(ct.spimp_weights(data).to_numpy(), expected, rtol=1e-12)
+
+
+def test_spimp_of_data_without_zeros_is_all_zero():
+    """
+    If every value is > 0 (common for real spectra without a threshold),
+    every variable is present in every sample: nt_j = N for all j, every
+    weight is log10(1) = 0, and the whole SpImp table is 0. The app warns
+    about this case (show_spimp_weight_check in main.py).
+    """
+    data = table([[1, 2, 3],
+                  [4, 5, 6],
+                  [7, 8, 9]])
+
+    assert (ct.spimp_weights(data) == 0).all()
+    assert (ct.spimp(data).to_numpy() == 0).all()
+
+
 def test_spimp_keeps_a_row_of_zeros():
     """
     A sample with only zeros cannot be divided by its row sum (0); it stays 0.
