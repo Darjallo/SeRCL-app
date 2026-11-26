@@ -1,6 +1,10 @@
-SeRCL dashboard - To-Do list
+SeRCl dashboard - To-Do list
 ============================
 Open points noted during the code clean-up (November 2026).
+
+1. StandardScaler cancels the SpImp weights          [discuss with Daria]
+2. Colleague's review notes: what is done, what is open
+3. Other open points found during the clean-up
 
 
 1. StandardScaler cancels the SpImp weights before UMAP   [discuss with Daria]
@@ -42,9 +46,133 @@ b) Skip StandardScaler after SpImp, or make it optional in the UMAP form.
 c) Use a scaling that keeps (part of) the weights, e.g. mean-centring
    only or Pareto scaling. Results change.
 Before deciding: compare (a), (b) and (c) on the BfR wine data.
+See also 2b, note 9: data without any zeros become all zeros after SpImp.
 
 
-2. Other open points found during the clean-up
+2. Colleague's review notes (Dashboard notes.docx, checked 26 Nov 2026)
+-----------------------------------------------------------------------
+"Note N" = the colleague's numbering. Statements marked "verified" were
+checked against the current code on the test data.
+
+2a. Already done during the clean-up
+- Note 2: changing labels or colours re-ran UMAP without a seed, so the
+  final plot showed new positions with the old clusters. Fixed: UMAP
+  seed; UMAP is cached on data and settings only; labels and colours only
+  redraw the plot. (commit 2d9ca71)
+- Note 5, 2nd point: after new UMAP settings, the final plot is hidden
+  with a message until HDBSCAN is run again. (2d9ca71)
+- Note 5, 3rd point, and note 14: the HDBSCAN-first choice is removed;
+  the app always runs UMAP, then HDBSCAN on the UMAP map. (b3172ef)
+- Note 3 (1 component fails) and note 7 (1 neighbour, small data sets):
+  neighbours and components start at 2; the neighbours slider works for
+  any number of samples. (923d05d)
+- Note 8, missing comma ("correlationhamming"): fixed; haversine and
+  seuclidean removed (both crashed on spectral data). (ef5fdc1)
+- Note 10, column separator: tab, semicolon or comma is detected
+  automatically, including German semicolon files. (ef5fdc1)
+- Note 12, cluster names and order: legend names use the same numbers as
+  the results table ("class 0", "class 1", ..., "noise"); clusters and
+  groups are always in the same order; legends no longer overlap.
+  (55a5226, 2d9ca71)
+- Note 13, colour codes: an invalid colour shows a message instead of
+  breaking the plot (ef5fdc1); changing a colour no longer re-runs UMAP
+  (2d9ca71).
+
+2b. Still open
+
+Pre-processing: make every step visible and a real choice
+- Note 9 - IMPORTANT. If no value is 0 (normal for real spectra when no
+  threshold is used), every variable is present in every sample, SpImp
+  gives every variable weight 0, and the whole table becomes 0. UMAP
+  still draws a map (a random arrangement) without any warning.
+  Verified. At least: warn when SpImp returns (almost) only zeros.
+- Notes 1 and 4: the "noise filter" always divides each sample by its
+  row sum, even at 0 %, although the step is called "Optional"; there is
+  no way to analyse the data without this normalisation. Suggestion:
+  make it a separate, explicit choice ("None" / "Divide by row sum"), or
+  apply it only when the threshold is above 0 %.
+  Note: with SpImp this makes no difference (SpImp divides by the row sum
+  itself; tested), but it does with pretreatment "None", and it changes
+  which values the threshold removes. Changes results with "None".
+- Note 4: say what the tables and plots show. The "Filtered data" table
+  shows row-normalised values; the "Original" panel of the SpImp plot
+  shows normalised and thresholded data; the raw values are never shown.
+- Note 4: the "noise" threshold is a percentage of each variable's
+  maximum across all samples, not an estimate of noise: a real but low
+  signal in one sample is removed even if it is well above that sample's
+  noise level. Rename it to what it does (e.g. "Set to 0 the values below
+  X % of the variable's maximum") and explain it in the help text;
+  optionally add a per-sample noise option (e.g. below X % of the
+  sample's own maximum, or below a noise level from a signal-free
+  region). NB: Step 4a named the function noise_filter() and fixed
+  "noize" -> "noise", which keeps the misleading word; rename it again
+  together with this change.
+- Note 5, 1st point: changing the threshold updates the filtered table,
+  but UMAP keeps using the old SpImp data until the pretreatment Submit
+  is pressed again, without any message. Recompute, or hide the later
+  results with a message (as already done for HDBSCAN).
+
+UMAP settings and plots
+- Note 3: HDBSCAN clusters on all UMAP components, but the plots show
+  only the first two, so clusters that are separate in 3D can look mixed.
+  Options: a 3D plot when 3 components are chosen; a warning when more
+  than 2 (or 3) are used; an upper limit for the number of components.
+- Note 7: the distance (min_dist) starts at 0.5, which tends to blur
+  clusters; umap-learn's own default is 0.1 (verified). Changing the
+  default changes default results.
+
+Metrics (note 8 - for discussion; the colleague calls it a starting point)
+- Binary metrics (hamming, jaccard, dice, russellrao, kulsinski,
+  rogerstanimoto, sokalmichener, sokalsneath, yule) only see zero /
+  non-zero; after StandardScaler almost nothing is zero, so they separate
+  nothing (measured on the test data).
+- Bray-Curtis is meant for non-negative data, but scaled data contain
+  negative values. wminkowski needs weights, which the app does not set.
+- Mahalanobis: the colleague got an error; it ran on our test data
+  (also with 20 samples x 60 variables). Check with their data set.
+- Suggested list: euclidean, manhattan, chebyshev, minkowski, canberra,
+  cosine, correlation, seuclidean, each with a short note on when to use
+  it. NB: seuclidean was removed because it divides by each variable's
+  variance and crashes when a variable is constant, which always happens
+  after SpImp when a variable is present in every sample.
+- Longer term: offer metrics that fit the chosen normalisation and
+  scaling (Bray-Curtis or binary metrics only make sense on unscaled
+  data, where 0 means "no signal"). Linked to point 1.
+
+HDBSCAN and cluster quality
+- Note 6: the label "Select minimum amount of samples in a cluster" is
+  wrong for min_samples. scikit-learn defines it as the k of the k-th
+  nearest neighbour used to estimate density (higher = more conservative,
+  more noise); it is not a minimum cluster size (verified in the
+  scikit-learn documentation). Rename it in the form and in the text
+  under the final plot ("Min N of samples in a cluster").
+- Last line of the notes: add a cluster quality score, e.g. the
+  silhouette score (computed on the UMAP map, without noise points).
+  NB: the silhouette score favours round clusters; for HDBSCAN a
+  density-based score (DBCV) may fit better. Optionally show the
+  agreement with known labels (e.g. adjusted Rand index).
+
+Input checks (note 11)
+- If no main label is selected and Submit is pressed, the app fails
+  later (None is used as a column name).
+- No check that the measurement columns are numeric and complete; a
+  wrong start column or a missing value fails later with an unclear
+  error.
+- The start column resets to 2 every time a file is loaded.
+
+Results table, legends and colours
+- Note 15: the results table has no sample ID or labels; rows can only
+  be matched to samples by their order. Add the main label / sample ID.
+- Note 12: more than 10 clusters -> marker shapes repeat. More than 10
+  groups -> from the 11th group on, all groups get the same colour
+  (verified: the tab10 palette has 10 colours). Many groups -> long
+  legends (font size 24) may not fit; test with e.g. 30 groups.
+- Note 13: custom colours cannot be reset (also a TODO in main.py); the
+  colour selector is outside a form, so each change re-runs the page
+  (UMAP itself is no longer recomputed).
+
+
+3. Other open points found during the clean-up
 ----------------------------------------------
 - Streamlit Cloud Python version: requirements.txt is now pinned
   (numpy 2.0.1), which only installs on Python 3.9-3.12. Check in the
@@ -56,20 +184,11 @@ Before deciding: compare (a), (b) and (c) on the BfR wine data.
 - SVG export hangs on Windows: kaleido 0.2.1 hangs even on a trivial
   figure in the local UMAP_Dashboard environment. Check on Streamlit
   Cloud; a newer kaleido (1.x) would need a newer plotly.
-- Results table has no sample names: the download only has UMAP
-  coordinates, category and probability, so rows can only be matched to
-  samples by their order. Add the main label / sample ID column.
 - UMAP fails with fewer than 4 samples (its spectral start needs more
-  points); the app does not warn about this yet. (Fixed: neighbours and
-  components now start at 2, and the neighbours slider works for small
-  data sets.)
-- Yes/no metrics in the UMAP list (jaccard, dice, russellrao, kulsinski,
-  rogerstanimoto, sokalmichener, sokalsneath, yule) run but separate
-  nothing after StandardScaler: keep, explain or remove?
+  points); the app does not warn about this yet.
 - German CSV exports from Excel may use an older text encoding (cp1252);
   sample names with ä, ö, ü, ß might fail to load. Test with a real file.
 - Error message for unreadable files comes straight from pandas and is
   technical; make it friendlier.
-- Add a button to reset custom colours (TODO in main.py).
 - 110 code lines are longer than 79 characters (mostly help texts);
   decide on a line-length limit (PEP 8 allows up to 99/100 for a team).
