@@ -259,7 +259,9 @@ def run_umap_and_plot(df_norm):
                            colour_title=current_label_column(),
                            x_title=f"UMAP {x_index + 1}", y_title=f"UMAP {y_index + 1}")
     with st.container(key="square-plot-umap"):
-        st.plotly_chart(fig, use_container_width=True, config=ex.plot_config(UMAP_IMAGE_FILE))
+        # theme=None: show the figure's own colours (white), not the app theme
+        st.plotly_chart(fig, use_container_width=True, theme=None,
+                        config=ex.plot_config(UMAP_IMAGE_FILE))
     return fig
 
 
@@ -572,7 +574,8 @@ if st.session_state["step_1_ok"]:
                 if dataprep1 == "SpImp":
                     show_spimp_weight_check(st.session_state['df_vals'])
                     fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
-                    st.plotly_chart(fig_spimp, config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
+                    st.plotly_chart(fig_spimp, theme=None,
+                                    config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
                 else:
                     st.warning("⚠ Are you sure you want no processing at this step?")
 

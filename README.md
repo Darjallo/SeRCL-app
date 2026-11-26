@@ -181,8 +181,9 @@ the settings of a step.
      images are 1500 x 1500 px, on a white background, showing the plot as
      first drawn (not zoomed).
    - *Camera icon* (top right of each plot): saves the plot as an .svg
-     exactly as you see it, including your zoom and the app's colours
-     (a dark background if the app uses the dark theme).
+     exactly as you see it, including your zoom. All plots have a white
+     background, also in the app's dark theme, so the images look the
+     same on paper.
 
 If you change the UMAP settings after clustering, the final plot is hidden
 until you press Submit under HDBSCAN again, so plot and clusters always match.

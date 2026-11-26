@@ -123,3 +123,17 @@ def test_umap_plot_lists_groups_in_fixed_order():
     fig = v.dim_red_visual(np.arange(6), np.arange(6), GROUPS)
 
     assert legend_names(fig, "legend") == ["A", "B", "C"]
+
+
+def test_umap_and_spimp_plots_have_a_white_background():
+    """
+    White background and black text, like the final plot, so images saved
+    with the camera icon look the same in the app's light and dark theme.
+    """
+    import pandas as pd
+
+    data = pd.DataFrame([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], columns=["a", "b", "c"])
+    for fig in (v.dim_red_visual(np.arange(6), np.arange(6), GROUPS),
+                v.spimp_plot(data, data / 2, 0)):
+        assert (fig.layout.paper_bgcolor, fig.layout.plot_bgcolor) == ("white", "white")
+        assert fig.layout.font.color == "black"

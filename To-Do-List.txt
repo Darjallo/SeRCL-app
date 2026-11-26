@@ -257,7 +257,9 @@ Export
     - Download section: "UMAP plot" and "Final plot" buttons, each as
       .svg and .png, 1500 x 1500 px, white background, first view.
     - Camera icon of every plot: saves .svg (was .png), as seen on the
-      screen (zoom and app theme; dark background in the dark theme).
+      screen (incl. zoom). The UMAP and SpImp plots now have a white
+      background and black text like the final plot, and are shown with
+      theme=None, so the dark app theme no longer turns them dark.
     Tested in the app: all four buttons and the three camera icons save
     the right file. NB: the buttons use window.parent.Plotly, which
     Streamlit 1.45.1 provides; after a Streamlit upgrade, check that

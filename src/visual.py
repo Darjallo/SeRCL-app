@@ -280,11 +280,13 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
     x_range, y_range, _, _, _, _ = square_fig(x, y)
 
     # No fixed size: the app shows the plot as the biggest square that fits
-    # the screen (To-Do 3.4).
-    fig.update_layout(autosize=True)
+    # the screen (To-Do 3.4). White background and black text, like the
+    # final plot, so a saved image looks the same in the light and the dark
+    # theme of the app.
+    fig.update_layout(autosize=True, paper_bgcolor="white", plot_bgcolor="white",
+                      font=dict(color="black"))
     # Legend of the known groups, right of the plot (placed in pixels, so
-    # entries never overlap). No font colour is set: this plot has no
-    # background of its own, so Streamlit's light or dark theme picks one.
+    # entries never overlap).
     fig.update_layout(showlegend=True,
                       legend=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                                   font=dict(size=24)))
@@ -296,7 +298,7 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
                      range=y_range, title_text=y_title)
 
     if gradient:
-        fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title))
+        fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title, "black"))
     else:
         add_group_legend(fig, unique_groups, colours)
     return fig
@@ -453,6 +455,9 @@ def spimp_plot(df, df_norm, number):
         height=400, width=800,
         title_text="SpImp data processing",
         showlegend=False,
-        margin=dict(t=50, b=30, l=30, r=30)
+        margin=dict(t=50, b=30, l=30, r=30),
+        # White background and black text, so a saved image looks the same
+        # in the light and the dark theme of the app
+        paper_bgcolor="white", plot_bgcolor="white", font=dict(color="black"),
     )
     return fig
