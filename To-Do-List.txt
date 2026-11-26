@@ -46,9 +46,16 @@ Before deciding: compare (a), (b) and (c) on the BfR wine data.
 
 2. Other open points found during the clean-up
 ----------------------------------------------
+- Streamlit Cloud Python version: requirements.txt is now pinned
+  (numpy 2.0.1), which only installs on Python 3.9-3.12. Check in the
+  app's settings on share.streamlit.io that Python 3.12 is selected
+  before deploying the cleaned-up version.
+- packages.txt installs chromium on Streamlit Cloud. It was added
+  together with kaleido 0.2.1, which does not need it (only kaleido 1.x
+  does). Try deploying without it; keep it if SVG export then fails.
 - SVG export hangs on Windows: kaleido 0.2.1 hangs even on a trivial
   figure in the local UMAP_Dashboard environment. Check on Streamlit
-  Cloud; look at it together with pinning the package versions.
+  Cloud; a newer kaleido (1.x) would need a newer plotly.
 - Results table has no sample names: the download only has UMAP
   coordinates, category and probability, so rows can only be matched to
   samples by their order. Add the main label / sample ID column.
