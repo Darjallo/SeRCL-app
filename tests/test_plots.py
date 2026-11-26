@@ -40,6 +40,23 @@ def test_numbers_sort_as_numbers():
     assert v.sorted_unique([10, 2, 2]) == [2, 10]
 
 
+def test_up_to_ten_groups_keep_the_original_colours():
+    """With 10 or fewer groups, the colours are matplotlib's tab10, as before."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_hex
+
+    colours = v.group_colours(list("ABCDEFGHIJ"))
+
+    assert list(colours.values()) == [to_hex(plt.cm.tab10(i)) for i in range(10)]
+
+
+def test_many_groups_never_share_a_colour():
+    """34 groups (palette) and 60 groups (colour scale) all get different colours."""
+    for n_groups in (11, 34, 35, 60):
+        colours = v.group_colours([f"g{i}" for i in range(n_groups)])
+        assert len(set(colours.values())) == n_groups, n_groups
+
+
 def test_custom_colour_replaces_default():
     """A colour typed in by the user is used for that group only."""
     colours = v.group_colours(["A", "B"], custom_colours={"B": "red"})

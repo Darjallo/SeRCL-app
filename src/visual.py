@@ -13,7 +13,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_hex
 import plotly.graph_objects as go
+from plotly.colors import qualitative
 from plotly.subplots import make_subplots
+
+# Colours for the groups, given out in this order: matplotlib's 10 "tab10"
+# colours (as before), then Plotly's 24 "Dark24" colours, which all stay
+# readable on a white background. With more groups than that, colours are
+# spread evenly along the "turbo" colour scale instead, so none repeats.
+GROUP_PALETTE = [to_hex(plt.cm.tab10(i)) for i in range(10)] + [c.lower() for c in qualitative.Dark24]
 
 # Marker shapes for the HDBSCAN clusters, given out in this order
 PLOTLY_MARKERS = [
@@ -84,9 +91,11 @@ def cluster_name(category):
 
 def group_colours(unique_groups, custom_colours=None):
     """
-    Choose a colour for each group.
+    Choose a colour for each group; no two groups share a colour.
 
-    Groups get matplotlib's "tab10" colours in the order of unique_groups.
+    Up to 34 groups get the colours of GROUP_PALETTE in the order of
+    unique_groups (up to 10 groups: the same colours as before). With more
+    groups, the colours are spread evenly along the "turbo" colour scale.
     Colours typed in by the user replace them.
 
     Args:
@@ -97,7 +106,12 @@ def group_colours(unique_groups, custom_colours=None):
         dict: {group: colour as "#rrggbb"}.
     """
     custom_colours = custom_colours or {}
-    return {group: to_hex(custom_colours.get(group) or plt.cm.tab10(i))
+    n_groups = len(unique_groups)
+    if n_groups <= len(GROUP_PALETTE):
+        palette = GROUP_PALETTE[:n_groups]
+    else:
+        palette = [to_hex(plt.cm.turbo(i / (n_groups - 1))) for i in range(n_groups)]
+    return {group: to_hex(custom_colours.get(group) or palette[i])
             for i, group in enumerate(unique_groups)}
 
 
