@@ -371,7 +371,8 @@ def clustering_visual(x, y, groups, categories, hover_texts,
                      font=dict(size=24, color="black")),
         margin=dict(b=200),  # room for the axis title and parameter text below the plot
         # No fixed size: the app shows the plot as the biggest square that
-        # fits the screen (To-Do 3.4). The SVG export sets its own size.
+        # fits the screen (To-Do 3.4). Images are saved at a fixed size
+        # (src/export.py).
         autosize=True,
         plot_bgcolor="white",  # Background color of the plot area
         paper_bgcolor="white",  # Background color of the paper

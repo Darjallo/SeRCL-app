@@ -11,7 +11,6 @@
 # App and plots
 streamlit==1.45.1
 plotly==6.0.1
-kaleido==0.2.1          # SVG export; plotly 6.0.1 still supports this version
 matplotlib==3.10.0      # colour palette and colour checks
 pyparsing==3.2.0        # used by matplotlib; newer versions warn that matplotlib 3.10.0 uses removed names
 

@@ -1,13 +1,15 @@
 """
-Export of the results: the results table (as Excel or CSV) and a text
-report of every step and setting.
+Export of the results: the results table (as Excel or CSV), a text report
+of every step and setting, and the plot images (SVG or PNG).
 
-This module only builds tables and text. It does not use Streamlit, so it
-can be tested and reused outside the app; main.py collects the settings
-and offers the files for download.
+This module only builds tables, text and HTML. It does not use Streamlit,
+so it can be tested and reused outside the app; main.py collects the
+settings and offers the files for download.
 """
 
+import html
 import io
+import json
 import sys
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
@@ -18,6 +20,10 @@ import pandas as pd
 # Packages whose versions are listed in the report
 REPORTED_PACKAGES = ["streamlit", "numpy", "pandas", "scikit-learn",
                      "scipy", "umap-learn", "pynndescent", "numba", "plotly"]
+
+# Plot images: width and height in pixels, and the formats offered
+IMAGE_SIZE_PX = 1500
+IMAGE_FORMATS = ("svg", "png")
 
 
 def results_table(metadata, categories, probabilities, embedding):
@@ -190,3 +196,143 @@ def format_report(sections, title="SeRCl analysis report", created=None):
         lines += [f"  {name.ljust(width)} : {value}" for name, value in items]
         lines.append("")
     return "\n".join(lines)
+
+
+def plot_config(file_name, size=IMAGE_SIZE_PX):
+    """
+    Plotly settings for a plot shown in the app.
+
+    The plot resizes with the page, and the camera icon in its toolbar saves
+    an SVG image with this file name. The browser makes the image, so no
+    extra package is needed on the server.
+
+    Args:
+        file_name (str): File name of the image, without extension.
+        size (int or None): Width and height of the image in pixels. None
+            saves the plot at its size on the screen.
+
+    Returns:
+        dict: The "config" setting for st.plotly_chart.
+    """
+    image = {"format": "svg", "filename": file_name}
+    if size:
+        image.update(width=size, height=size)
+    return {"responsive": True, "toImageButtonOptions": image}
+
+
+def image_buttons_height(n_plots):
+    """Height in pixels needed by image_buttons_html for n_plots plots."""
+    return 48 * n_plots + 24
+
+
+def image_buttons_html(plots, size=IMAGE_SIZE_PX):
+    """
+    HTML with a button for each plot and image format (SVG and PNG).
+
+    A click saves the image in the browser with plotly.js, which Streamlit
+    has already loaded in the page, so the server needs no extra package
+    (such as kaleido) and no internet connection. If plotly.js cannot be
+    reached, a message points to the camera icon of the plot instead.
+
+    Args:
+        plots (list[tuple]): (label, file_name, figure) for each plot, e.g.
+            ("Final plot", "SeRCl_final_plot", fig). The label is the
+            button text; the file name has no extension.
+        size (int): Width and height of the images in pixels.
+
+    Returns:
+        str: A small HTML page for st.components.v1.html.
+    """
+    rows = []
+    for index, (label, _, _) in enumerate(plots):
+        buttons = "".join(
+            f'<button type="button" data-plot="{index}" data-format="{image_format}">'
+            f'{html.escape(label)} (.{image_format})</button>'
+            for image_format in IMAGE_FORMATS)
+        rows.append(f'<div class="row">{buttons}</div>')
+
+    figures = "[" + ",".join(figure.to_json() for _, _, figure in plots) + "]"
+    file_names = json.dumps([file_name for _, file_name, _ in plots])
+    return (IMAGE_BUTTONS_TEMPLATE
+            .replace("__BUTTONS__", "\n".join(rows))
+            # "</" inside a <script> could end it early (e.g. a sample
+            # called "</script>"); "<\/" means the same in JavaScript.
+            .replace("__FIGURES__", figures.replace("</", "<\\/"))
+            .replace("__FILE_NAMES__", file_names.replace("</", "<\\/"))
+            .replace("__SIZE__", str(int(size))))
+
+
+IMAGE_BUTTONS_TEMPLATE = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Source Sans Pro", "Source Sans 3", sans-serif; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+  button {
+    min-height: 2.5rem; padding: 0.25rem 0.75rem; font-size: 1rem;
+    border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 0.5rem;
+    background: transparent; color: inherit; cursor: pointer;
+  }
+  button:hover { border-color: #ff4b4b !important; color: #ff4b4b !important; }
+  #message { margin: 0; font-size: 0.875rem; }
+</style>
+</head>
+<body>
+__BUTTONS__
+<p id="message" role="status"></p>
+<script>
+const FIGURES = __FIGURES__;
+const FILE_NAMES = __FILE_NAMES__;
+const SIZE = __SIZE__;
+const message = document.getElementById("message");
+const CAMERA_HINT = "Use the camera icon at the top right of the plot instead.";
+
+// plotly.js, as loaded by Streamlit in the page around this frame
+function pagePlotly() {
+  try { return window.parent.Plotly; } catch (error) { return undefined; }
+}
+
+// Look like the app's own download buttons (light or dark theme)
+function matchAppStyle() {
+  try {
+    const page = window.parent.document;
+    document.body.style.color = window.parent.getComputedStyle(page.body).color;
+    const reference = page.querySelector('[data-testid="stDownloadButton"] button');
+    if (!reference) return;
+    const style = window.parent.getComputedStyle(reference);
+    for (const button of document.querySelectorAll("button")) {
+      for (const name of ["color", "backgroundColor", "borderColor",
+                          "borderRadius", "fontFamily", "fontSize"]) {
+        button.style[name] = style[name];
+      }
+    }
+  } catch (error) { /* keep the default look */ }
+}
+
+function saveImage(button) {
+  const plotly = pagePlotly();
+  if (!plotly) {
+    message.textContent = "The image cannot be made here. " + CAMERA_HINT;
+    return;
+  }
+  const index = Number(button.dataset.plot);
+  // A fresh copy each time: plotly.js adds its own entries to a figure
+  const figure = JSON.parse(JSON.stringify(FIGURES[index]));
+  message.textContent = "";
+  plotly.downloadImage(figure, {
+    format: button.dataset.format, width: SIZE, height: SIZE,
+    filename: FILE_NAMES[index],
+  }).catch(() => {
+    message.textContent = "The image could not be made. " + CAMERA_HINT;
+  });
+}
+
+for (const button of document.querySelectorAll("button")) {
+  button.addEventListener("click", () => saveImage(button));
+}
+matchAppStyle();
+</script>
+</body>
+</html>
+"""

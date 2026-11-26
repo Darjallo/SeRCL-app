@@ -19,6 +19,7 @@ import random
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from matplotlib.colors import is_color_like
 
 import src.customtools as ct
@@ -50,6 +51,12 @@ SQUARE_PLOT_CSS = """
 </style>
 """
 st.markdown(SQUARE_PLOT_CSS, unsafe_allow_html=True)
+
+# File names of the plot images, saved with the camera icon of a plot or
+# the image buttons in the download section (without extension)
+SPIMP_IMAGE_FILE = "SeRCl_SpImp_plot"
+UMAP_IMAGE_FILE = "SeRCl_UMAP_plot"
+FINAL_IMAGE_FILE = "SeRCl_final_plot"
 
 
 # Initialize session state variables
@@ -233,6 +240,9 @@ def run_umap_and_plot(df_norm):
 
     Args:
         df_norm (pd.DataFrame): Data after the pretreatment step (e.g. SpImp).
+
+    Returns:
+        plotly.graph_objects.Figure: The UMAP plot, for the image download.
     """
     scaled = scale_umap(df_norm)
     embedding = compute_umap(scaled,
@@ -249,7 +259,8 @@ def run_umap_and_plot(df_norm):
                            colour_title=current_label_column(),
                            x_title=f"UMAP {x_index + 1}", y_title=f"UMAP {y_index + 1}")
     with st.container(key="square-plot-umap"):
-        st.plotly_chart(fig, use_container_width=True, config={"responsive": True})
+        st.plotly_chart(fig, use_container_width=True, config=ex.plot_config(UMAP_IMAGE_FILE))
+    return fig
 
 
 def current_label_column():
@@ -561,11 +572,12 @@ if st.session_state["step_1_ok"]:
                 if dataprep1 == "SpImp":
                     show_spimp_weight_check(st.session_state['df_vals'])
                     fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
-                    st.plotly_chart(fig_spimp)
+                    st.plotly_chart(fig_spimp, config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
                 else:
                     st.warning("⚠ Are you sure you want no processing at this step?")
 
 
+fig_umap = None  # the UMAP plot once it is drawn, for the image download
 if st.session_state["step_2_ok"]:
     # 📌 Step 3: UMAP (dimension reduction)
     st.divider()
@@ -583,7 +595,7 @@ if st.session_state["step_2_ok"]:
             st.error("The data after pretreatment are all 0, so this UMAP map "
                      "shows no real structure. See the message at the "
                      "pretreatment step above.")
-        run_umap_and_plot(st.session_state["df_norm"])
+        fig_umap = run_umap_and_plot(st.session_state["df_norm"])
         st.session_state["step_3_fig_ok"] = True
 
 
@@ -657,10 +669,10 @@ if clusters_are_current:
             colour_title=current_label_column(),
         )
     with st.container(key="square-plot-final"):
-        st.plotly_chart(fig_hdbscan, use_container_width=True, config={"responsive": True})
+        st.plotly_chart(fig_hdbscan, use_container_width=True, config=ex.plot_config(FINAL_IMAGE_FILE))
 
-    # Results table (metadata, HDBSCAN cluster, UMAP coordinates) and the
-    # report of all settings, to download (To-Do 3.8 and 3.9)
+    # Results table (metadata, HDBSCAN cluster, UMAP coordinates), the
+    # report of all settings and the plot images, to download (To-Do 3.7-3.9)
     with st.expander(label="Do you wish to display the data after processing and download it?", expanded=False):
         st.subheader("Projected data and its classification:")
         final_table = ex.results_table(
@@ -683,12 +695,13 @@ if clusters_are_current:
             "Report of all settings (.txt)", data=analysis_report().encode("utf-8"),
             file_name="SeRCl_report.txt", mime="text/plain")
 
-    # SVG export of the final plot
-    if 'fig_hdbscan' in locals():
-        new_file_name, width, height, scale, submit_button_fig = f.svg_save_form()
-        if submit_button_fig:
-            with st.spinner("Generating SVG..."):
-                image = fig_hdbscan.to_image(format='svg', width=width, height=height, scale=scale)
-
-            # Download the image with the new file name
-            st.download_button(label='Download svg', data=image, file_name=f"{new_file_name}.svg", mime='image/svg+xml')
+        # Plot images: the browser makes them (no extra package on the
+        # server). SVG stays sharp at any size (papers, posters); PNG is a
+        # normal picture (slides, e-mails).
+        plot_images = [("Final plot", FINAL_IMAGE_FILE, fig_hdbscan)]
+        if fig_umap is not None:
+            plot_images.insert(0, ("UMAP plot", UMAP_IMAGE_FILE, fig_umap))
+        st.write(f"Plot images ({ex.IMAGE_SIZE_PX} x {ex.IMAGE_SIZE_PX} px), "
+                 "as first shown on the screen:")
+        components.html(ex.image_buttons_html(plot_images),
+                        height=ex.image_buttons_height(len(plot_images)))

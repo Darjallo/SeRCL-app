@@ -175,8 +175,14 @@ the settings of a step.
      report** of every step and setting (file, threshold, pretreatment,
      UMAP and HDBSCAN parameters including the seed, results, package
      versions), e.g. for a lab notebook or the methods section of a paper.
-   - *Define parameters of the svg image*: export the final plot as an SVG
-     vector graphic for publications.
+     Below them, **plot images** of the UMAP plot and the final plot, as
+     **.svg** (vector graphic: stays sharp at any size, for papers and
+     posters) or **.png** (normal picture, for slides and e-mails). The
+     images are 1500 x 1500 px, on a white background, showing the plot as
+     first drawn (not zoomed).
+   - *Camera icon* (top right of each plot): saves the plot as an .svg
+     exactly as you see it, including your zoom and the app's colours
+     (a dark background if the app uses the dark theme).
 
 If you change the UMAP settings after clustering, the final plot is hidden
 until you press Submit under HDBSCAN again, so plot and clusters always match.
@@ -236,8 +242,6 @@ how many groups to expect, and marks samples that fit no group as noise.
 ## 7. Known limitations
 
 - UMAP needs **at least 4 samples**.
-- **SVG export** can hang on some Windows computers (a known problem of the
-  export package kaleido 0.2.1).
 
 More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 
@@ -251,7 +255,7 @@ More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 ├── main.py                 # The Streamlit app: page layout and the steps
 ├── src/
 │   ├── customtools.py      # Calculations: file reading, noise filter, SpImp, UMAP, HDBSCAN
-│   ├── export.py           # Results table and the report of all settings
+│   ├── export.py           # Results table, report of all settings, plot images
 │   ├── forms.py            # The input forms of each step
 │   └── visual.py           # The Plotly figures
 ├── tests/                  # Automated tests (see below)

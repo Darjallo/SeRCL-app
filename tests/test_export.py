@@ -1,10 +1,12 @@
-"""Tests for the results table and the report (src.export)."""
+"""Tests for the results table, the report and the plot images (src.export)."""
 
 import io
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 
 import src.export as ex
 
@@ -102,3 +104,48 @@ def test_report_lists_sections_and_values():
     assert "n_neighbors" in report and ": 15" in report
     assert "random_state (seed) : 42" in report
     assert "umap-learn" in report
+
+
+def test_camera_icon_saves_an_svg_with_the_file_name():
+    """The camera icon of a plot saves an SVG, 1500 x 1500 px unless size=None."""
+    config = ex.plot_config("SeRCl_final_plot")
+
+    assert config["responsive"] is True
+    assert config["toImageButtonOptions"] == {
+        "format": "svg", "filename": "SeRCl_final_plot", "width": 1500, "height": 1500}
+    assert "width" not in ex.plot_config("SeRCl_SpImp_plot", size=None)["toImageButtonOptions"]
+
+
+def test_image_buttons_offer_svg_and_png_for_each_plot():
+    """One SVG and one PNG button per plot; the page holds each figure and file name."""
+    umap_fig = go.Figure(go.Scatter(x=[1, 2], y=[3, 4], name="Köln"))
+    final_fig = go.Figure(go.Scatter(x=[5, 6], y=[7, 8], name="class 0"))
+    page = ex.image_buttons_html([("UMAP plot", "SeRCl_UMAP_plot", umap_fig),
+                                  ("Final plot", "SeRCl_final_plot", final_fig)])
+
+    for label in ("UMAP plot (.svg)", "UMAP plot (.png)",
+                  "Final plot (.svg)", "Final plot (.png)"):
+        assert label in page
+    assert umap_fig.to_json() in page and final_fig.to_json() in page
+    assert '["SeRCl_UMAP_plot", "SeRCl_final_plot"]' in page
+    assert "const SIZE = 1500;" in page
+    for placeholder in ("__BUTTONS__", "__FIGURES__", "__FILE_NAMES__", "__SIZE__"):
+        assert placeholder not in page
+
+
+def test_text_in_a_plot_cannot_break_the_image_buttons():
+    """A sample name such as '</script>' must not end the page's script early."""
+    fig = go.Figure(go.Scatter(x=[1], y=[1], name="</script><script>alert(1)</script>"))
+    page = ex.image_buttons_html([("Final plot", "SeRCl_final_plot", fig)])
+
+    assert page.count("</script>") == 1   # only the real end of the script
+
+
+def test_plot_images_need_no_kaleido():
+    """Images are made in the browser, so kaleido is not needed (To-Do 3.7)."""
+    root = Path(__file__).resolve().parents[1]
+
+    assert "kaleido" not in (root / "requirements.txt").read_text(encoding="utf-8").lower()
+    for path in [root / "main.py", *sorted((root / "src").glob("*.py"))]:
+        code = path.read_text(encoding="utf-8")
+        assert ".to_image(" not in code and ".write_image(" not in code, path.name

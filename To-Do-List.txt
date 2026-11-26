@@ -243,7 +243,7 @@ Plots
     its cluster (marker shape) legend.
 
 Export
-3.7 SVG export: does it work, and is it needed?            [to evaluate]
+3.7 SVG export: does it work, and is it needed?                   [DONE]
     Known: kaleido 0.2.1 hangs on Windows even for a trivial figure
     (tested locally); not tested on Streamlit Cloud. packages.txt
     installs chromium, which kaleido 0.2.1 does not need.
@@ -251,6 +251,17 @@ Export
     can save SVG directly in the browser (st.plotly_chart passes a
     "config" setting to Plotly), with no kaleido or chromium. If that
     works, the separate SVG form, kaleido and chromium could be removed.
+    DONE (26 Nov 2026): kaleido, packages.txt (chromium) and the SVG form
+    are removed. The browser makes the images with the plotly.js that
+    Streamlit already loads (no new package, no internet needed):
+    - Download section: "UMAP plot" and "Final plot" buttons, each as
+      .svg and .png, 1500 x 1500 px, white background, first view.
+    - Camera icon of every plot: saves .svg (was .png), as seen on the
+      screen (zoom and app theme; dark background in the dark theme).
+    Tested in the app: all four buttons and the three camera icons save
+    the right file. NB: the buttons use window.parent.Plotly, which
+    Streamlit 1.45.1 provides; after a Streamlit upgrade, check that
+    they still work (if not, a message points to the camera icon).
 3.8 Results table: all sample information, then clusters, then UMAP.
                                                                    [DONE]
     The table now has all metadata columns, then "HDBSCAN cluster" (same
