@@ -131,24 +131,48 @@ def data_norm_form(max_val):
     return dataprep1, sample_idx, submit_button
 
 
+# Smallest number of neighbours and components UMAP accepts in this app
+MIN_NEIGHBOURS = 2
+MIN_COMPONENTS = 2
+
+
+def neighbour_slider_range(n_samples):
+    """
+    Minimum, maximum and default of the UMAP "number of neighbors" slider.
+
+    UMAP refuses fewer than 2 neighbours. The maximum is a quarter of the
+    samples, but at least 3 so the slider also works for small data sets;
+    the default is half the maximum, but at least 2. For 16 or more samples
+    this is the same range and default as in earlier versions of the app.
+
+    Args:
+        n_samples (int): Number of samples.
+
+    Returns:
+        tuple: (minimum, maximum, default).
+    """
+    maximum = max(int(n_samples / 4), MIN_NEIGHBOURS + 1)
+    default = max(int(maximum / 2), MIN_NEIGHBOURS)
+    return MIN_NEIGHBOURS, maximum, default
+
+
 # 3 UMAP parameters
 def umap_params_form():
     """
     Show the UMAP settings and store them in st.session_state.
 
     Stores umap_neigh, umap_min_dist, umap_ncomp, umap_metric and umap_seed.
-    The neighbours slider goes up to a quarter of the number of samples.
+    See neighbour_slider_range for the neighbours slider; the number of
+    components is at least 2 (the plots show the first two).
 
     Returns:
         bool: True when Submit was pressed.
     """
-    data_len = len(st.session_state['df_vals'])
-    max_val = int(data_len/4)
-    v = int(max_val/2)
+    min_neigh, max_neigh, default_neigh = neighbour_slider_range(len(st.session_state['df_vals']))
     with st.form("umap_params"):
         st.write("#### UMAP parameters")
         neigh = st.slider("Select the number of neighbors",
-                          min_value=1, max_value=max_val, value=v, help="Balances of the local structure versus global structure of the data. \
+                          min_value=min_neigh, max_value=max_neigh, value=default_neigh, help="Balances of the local structure versus global structure of the data. \
                         Low values: Focus on the local structure present in the data.\
                         High values: Focus on the larger neighborhoods losing the fine structure.")
         # should be dependent on the data size (up to 1/4)
@@ -160,7 +184,8 @@ def umap_params_form():
         # controls how tightly UMAP is allowed to pack points together
 
         ncomp = st.number_input("Number of components (dimensions)",
-                                min_value=1, value=2)
+                                min_value=MIN_COMPONENTS, value=2,
+                                help="At least 2. The plots show the first two components.")
         # dimensionality of the reduced dimension space
 
         # Not offered because they crash on spectral data:

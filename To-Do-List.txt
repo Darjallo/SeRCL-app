@@ -59,8 +59,10 @@ Before deciding: compare (a), (b) and (c) on the BfR wine data.
 - Results table has no sample names: the download only has UMAP
   coordinates, category and probability, so rows can only be matched to
   samples by their order. Add the main label / sample ID column.
-- UMAP crashes with 1 component (the plots read a second column) and with
-  fewer than 8 samples (the neighbours slider gets an invalid range).
+- UMAP fails with fewer than 4 samples (its spectral start needs more
+  points); the app does not warn about this yet. (Fixed: neighbours and
+  components now start at 2, and the neighbours slider works for small
+  data sets.)
 - Yes/no metrics in the UMAP list (jaccard, dice, russellrao, kulsinski,
   rogerstanimoto, sokalmichener, sokalsneath, yule) run but separate
   nothing after StandardScaler: keep, explain or remove?
