@@ -72,6 +72,7 @@ DEFAULT_STATES = {
     "step_3_2_ok": False,  # umap 1 completed
     "step_3_fig_ok": False,  # figure is created
     "df_norm": pd.DataFrame(),  # normalised data (1 step)
+    "pretreated_data": None,  # the filtered data the pretreatment was last run on
 
     "df_dimred": [],  # ndarray values
 
@@ -434,6 +435,22 @@ def clusters_match_data():
     return np.array_equal(clustered, current, equal_nan=True)
 
 
+def pretreatment_matches_data():
+    """
+    Check that the stored pretreatment result belongs to the data shown now.
+
+    The pretreatment (e.g. SpImp) runs on the filtered data when its Submit
+    is pressed. If the filtered data change afterwards (new threshold, new
+    file or other columns), the stored result describes old data (note 5).
+
+    Returns:
+        bool: True if the pretreatment was run on exactly the current
+        filtered data.
+    """
+    pretreated = st.session_state["pretreated_data"]
+    return pretreated is not None and pretreated.equals(st.session_state["df_vals"])
+
+
 def show_spimp_weight_check(df_data):
     """
     Tell the user how many variables SpImp removes (weight 0).
@@ -538,6 +555,10 @@ if st.session_state["step_1_ok"]:
 # ______________________________________________________________________________
 # 📌 Step 2: First data processing step (SpImp)
 
+# True once the pretreatment result belongs to the filtered data shown now.
+# UMAP, HDBSCAN and the final plot are only shown then (note 5).
+pretreatment_is_current = False
+
 if st.session_state["step_1_ok"]:
     st.divider()
     col_norm_1, col_norm_2 = st.columns(2)
@@ -547,6 +568,7 @@ if st.session_state["step_1_ok"]:
 
     if submit_button_2:
         st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
+        st.session_state["pretreated_data"] = st.session_state['df_vals'].copy()
         st.session_state["step_2_ok"] = True
         weights = ct.spimp_weights(st.session_state['df_vals'])
         st.session_state["pretreatment_used"] = {
@@ -556,8 +578,15 @@ if st.session_state["step_1_ok"]:
             "n_variables": len(weights),
         }
 
+    pretreatment_is_current = st.session_state["step_2_ok"] and pretreatment_matches_data()
+
     with col_norm_2:
-        if st.session_state["step_2_ok"]:
+        if st.session_state["step_2_ok"] and not pretreatment_is_current:
+            st.info("The filtered data have changed since the pretreatment (new "
+                    "threshold, file or columns). Press Submit under the "
+                    "pretreatment to run it again; the later steps are hidden "
+                    "until then.")
+        if pretreatment_is_current:
             # Guard against edge-cases where state drops temporarily on cloud instances
             if st.session_state["df_norm"] is None or (isinstance(st.session_state["df_norm"], pd.DataFrame) and st.session_state["df_norm"].empty):
                 # If it dropped, re-compute it safely out of the button context
@@ -581,7 +610,7 @@ if st.session_state["step_1_ok"]:
 
 
 fig_umap = None  # the UMAP plot once it is drawn, for the image download
-if st.session_state["step_2_ok"]:
+if pretreatment_is_current:
     # 📌 Step 3: UMAP (dimension reduction)
     st.divider()
     col_step1_1, col_step1_2 = st.columns(2)
@@ -602,7 +631,7 @@ if st.session_state["step_2_ok"]:
         st.session_state["step_3_fig_ok"] = True
 
 
-if st.session_state["step_3_fig_ok"]:
+if pretreatment_is_current and st.session_state["step_3_fig_ok"]:
     # 📌 Step 4: HDBSCAN (clustering) on the UMAP result
     st.divider()
     col_step2_1, col_step2_2 = st.columns(2)
@@ -614,8 +643,10 @@ if st.session_state["step_3_fig_ok"]:
 
 
 # Only show the final plot if the clusters belong to the data shown now
-clusters_are_current = st.session_state["step_4_fig_ok"] and clusters_match_data()
-if st.session_state["step_4_fig_ok"] and not clusters_are_current:
+# (and the pretreatment to the filtered data, see above)
+clusters_are_current = (pretreatment_is_current and st.session_state["step_4_fig_ok"]
+                        and clusters_match_data())
+if pretreatment_is_current and st.session_state["step_4_fig_ok"] and not clusters_are_current:
     st.info("The clustering no longer matches the data (the data or the UMAP "
             "settings have changed). Press Submit under HDBSCAN parameters to "
             "cluster again.")

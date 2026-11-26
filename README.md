@@ -187,6 +187,9 @@ the settings of a step.
 
 If you change the UMAP settings after clustering, the final plot is hidden
 until you press Submit under HDBSCAN again, so plot and clusters always match.
+In the same way, if the filtered data change after the pretreatment (a new
+threshold, file or columns), the pretreatment result and all later steps
+are hidden until you press Submit under the pretreatment again.
 
 ---
 
@@ -282,6 +285,9 @@ python -m pytest
   in `tests/data/reference/`. Only regenerate these
   (`python -m tests.make_reference_data --overwrite`) when a change in
   results is intended and understood.
+- `test_app.py` runs the app page itself with Streamlit's test tool
+  (AppTest), e.g. to check that old results are hidden after a new
+  threshold.
 
 ---
 

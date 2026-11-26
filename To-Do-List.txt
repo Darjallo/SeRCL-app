@@ -62,6 +62,10 @@ checked against the current code on the test data.
   redraw the plot. (commit 2d9ca71)
 - Note 5, 2nd point: after new UMAP settings, the final plot is hidden
   with a message until HDBSCAN is run again. (2d9ca71)
+- Note 5, 1st point: after a new threshold (or a new file or columns),
+  UMAP kept using the old SpImp data without any message (verified).
+  Fixed: the SpImp result and all later steps are hidden with a message
+  until the pretreatment is submitted again. Test: tests/test_app.py.
 - Note 5, 3rd point, and note 14: the HDBSCAN-first choice is removed;
   the app always runs UMAP, then HDBSCAN on the UMAP map. (b3172ef)
 - Note 3 (1 component fails) and note 7 (1 neighbour, small data sets):
@@ -108,10 +112,6 @@ Pre-processing: make every step visible and a real choice
   region). NB: Step 4a named the function noise_filter() and fixed
   "noize" -> "noise", which keeps the misleading word; rename it again
   together with this change.
-- Note 5, 1st point: changing the threshold updates the filtered table,
-  but UMAP keeps using the old SpImp data until the pretreatment Submit
-  is pressed again, without any message. Recompute, or hide the later
-  results with a message (as already done for HDBSCAN).
 
 UMAP settings and plots
 - Note 3: HDBSCAN clusters on all UMAP components, but the plots show
