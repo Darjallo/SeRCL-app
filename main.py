@@ -29,6 +29,28 @@ import src.visual as v
 # Must be the first Streamlit command on the page
 st.set_page_config(layout="wide")
 
+# The UMAP plot and the final plot are shown as the biggest square that fits
+# both the page width and the screen height (To-Do 3.4). Streamlit does not
+# tell Python how big the screen is, so the browser sizes them with CSS:
+# the plots sit in containers whose key starts with "square-plot".
+SQUARE_PLOT_CSS = """
+<style>
+[class*="st-key-square-plot"] {
+    width: min(100%, 85vh) !important;
+}
+[class*="st-key-square-plot"] [data-testid="stPlotlyChart"] {
+    width: 100% !important;
+    aspect-ratio: 1 / 1;
+}
+[class*="st-key-square-plot"] [data-testid="stPlotlyChart"] > div,
+[class*="st-key-square-plot"] .js-plotly-plot {
+    width: 100% !important;
+    height: 100% !important;
+}
+</style>
+"""
+st.markdown(SQUARE_PLOT_CSS, unsafe_allow_html=True)
+
 
 # Initialize session state variables
 DEFAULT_STATES = {
@@ -226,7 +248,8 @@ def run_umap_and_plot(df_norm):
                            colour_values=gradient_values(),
                            colour_title=current_label_column(),
                            x_title=f"UMAP {x_index + 1}", y_title=f"UMAP {y_index + 1}")
-    st.plotly_chart(fig)
+    with st.container(key="square-plot-umap"):
+        st.plotly_chart(fig, use_container_width=True, config={"responsive": True})
 
 
 def current_label_column():
@@ -633,7 +656,8 @@ if clusters_are_current:
             colour_values=gradient_values(),
             colour_title=current_label_column(),
         )
-    st.plotly_chart(fig_hdbscan, use_container_width=True)
+    with st.container(key="square-plot-final"):
+        st.plotly_chart(fig_hdbscan, use_container_width=True, config={"responsive": True})
 
     # Results table (metadata, HDBSCAN cluster, UMAP coordinates) and the
     # report of all settings, to download (To-Do 3.8 and 3.9)

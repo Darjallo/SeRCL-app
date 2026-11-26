@@ -141,7 +141,9 @@ the settings of a step.
    - *Number of neighbors*: small values show local detail, large values the
      overall structure (at least 2).
    - *Distance*: how tightly points may be packed together.
-   - *Number of components*: at least 2; the plots show the first two.
+   - *Number of components*: at least 2. Above the UMAP plot and the final
+     plot you choose which dimension is shown on the x and on the y axis
+     (UMAP 1, UMAP 2, ...); the axis titles say which one is shown.
    - *Metric*: how distances between samples are measured (default: euclidean).
    - *Random seed*: see [Reproducibility](#6-reproducibility).
 6. **HDBSCAN** (finding groups). Set the minimum cluster size and the other
@@ -151,6 +153,16 @@ the settings of a step.
      found by HDBSCAN (*noise* = samples that fit no cluster; they have a
      black border). The settings used, including the seed, are printed
      below the plot.
+   - Both plots are the biggest square that fits on the screen. At first
+     both axes cover an equally long range, so distances look right; you
+     can then zoom freely (drag a box; double-click to go back).
+   - Every group gets its own colour: up to 10 groups the usual 10
+     colours, up to 34 a larger palette, and above 34 colours taken
+     evenly from a colour scale.
+   - *Colour as gradient*: offered when the label is a number column
+     (e.g. year). The points are coloured along one colour scale with a
+     colour bar, instead of one colour per value. Custom colours do not
+     apply while it is on.
    - *Choose a label for your data* / *Choose a label on hovering*: change
      the colours, or the text shown when the mouse is over a point.
    - *Customise colours of the data*: give a group its own colour, as a hex

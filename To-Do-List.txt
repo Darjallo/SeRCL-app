@@ -168,6 +168,7 @@ Results table, legends and colours
   groups -> from the 11th group on, all groups get the same colour
   (verified: the tab10 palette has 10 colours). Many groups -> long
   legends (font size 24) may not fit; test with e.g. 30 groups.
+  Colours: DONE with 3.5. Marker shapes and long legends: still open.
 - Note 13: custom colours cannot be reset (also a TODO in main.py); the
   colour selector is outside a form, so each change re-runs the page
   (UMAP itself is no longer recomputed).
@@ -193,12 +194,15 @@ Bugs
 
 Plots
 3.3 Choose which UMAP dimension is shown on each axis, in the UMAP plot
-    and in the final (HDBSCAN) plot.                    [open - feature]
+    and in the final (HDBSCAN) plot.                              [DONE]
     Today both plots always show dimensions 1 and 2, while HDBSCAN
     clusters on all dimensions. Add "x axis" / "y axis" choices
     (dimension 1..n); the axis titles should say which dimension is
     shown. Linked: note 3 (3D plot, warning, upper limit).
-3.4 Zoom keeps a fixed ratio instead of a square.    [open - decided]
+    Done: "x axis" / "y axis" choices (UMAP 1..n) above both plots;
+    the axis titles name the dimension shown. Note 3 (3D plot, warning,
+    upper limit) is still open.
+3.4 Zoom keeps a fixed ratio instead of a square.                 [DONE]
     Not changed during the clean-up: both plots lock the axes 1:1
     (Plotly "scaleanchor", since the original plot code), so zooming
     keeps that ratio, and the final plot is as wide as the page while its
@@ -211,13 +215,21 @@ Plots
     likely options are a CSS rule that keeps the plot area square
     (aspect-ratio) or Plotly's responsive sizing; avoid adding a new
     package for this.
-3.5 More colours for labels with many different values.  [open - feature]
+    Done: the 1:1 axis lock is removed, so zoom is free. A CSS rule
+    keeps each plot square: as wide as the page, but at most 85% of the
+    screen height. The first view gives both axes equally long ranges.
+    Checked at three window sizes. No new package.
+3.5 More colours for labels with many different values.           [DONE]
     Today: matplotlib's "tab10" palette has 10 colours; from the 11th
     group on, all groups get the same colour (verified). Use a larger
     palette (e.g. 20-26 distinct colours, or generated colours for any
     number). NB: beyond ~20 groups colours become hard to tell apart;
     long legends may need a smaller font or scrolling. Linked: note 12.
-3.6 Colour gradient for numerical labels.       [open - feature, decided]
+    Done: up to 10 groups keep the tab10 colours (same as before); up to
+    34 groups use tab10 + Plotly's "Dark24" palette; above 34, colours
+    are taken evenly from the "turbo" colour scale. No two groups share
+    a colour (tested up to 60 groups). Long legends: still open (note 12).
+3.6 Colour gradient for numerical labels.                         [DONE]
     For a numerical metadata column (e.g. year, alcohol content), colour
     the points along a continuous colour scale with a colour bar, instead
     of one colour per value.
@@ -225,6 +237,10 @@ Plots
     label choice, offered when the chosen label column is numerical.
     With the switch on: a colour bar replaces the group legend, and the
     custom colours per group do not apply.
+    Done: "Colour as gradient" switch under the label choice, shown
+    only for numerical label columns. "Viridis" colour scale, colour
+    bar titled with the column name, in both plots; the final plot keeps
+    its cluster (marker shape) legend.
 
 Export
 3.7 SVG export: does it work, and is it needed?            [to evaluate]

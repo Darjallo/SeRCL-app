@@ -279,19 +279,21 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
 
     x_range, y_range, _, _, _, _ = square_fig(x, y)
 
-    fig.update_layout(width=700, height=600)
+    # No fixed size: the app shows the plot as the biggest square that fits
+    # the screen (To-Do 3.4).
+    fig.update_layout(autosize=True)
     # Legend of the known groups, right of the plot (placed in pixels, so
     # entries never overlap). No font colour is set: this plot has no
     # background of its own, so Streamlit's light or dark theme picks one.
     fig.update_layout(showlegend=True,
                       legend=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                                   font=dict(size=24)))
-    fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False,
-                     showticklabels=False, range=x_range, scaleratio=1,
-                     title_text=x_title)
-    fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False,
-                     showticklabels=False, range=y_range, scaleratio=1,
-                     title_text=y_title)
+    # Free zoom (To-Do 3.4): the axes are not locked to each other. The
+    # first view still has equally long ranges on both axes.
+    fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False,
+                     range=x_range, title_text=x_title)
+    fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False,
+                     range=y_range, title_text=y_title)
 
     if gradient:
         fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title))
@@ -368,14 +370,17 @@ def clustering_visual(x, y, groups, categories, hover_texts,
         legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                      font=dict(size=24, color="black")),
         margin=dict(b=200),  # room for the axis title and parameter text below the plot
-        autosize=False,
-        width=900,
-        height=900,
+        # No fixed size: the app shows the plot as the biggest square that
+        # fits the screen (To-Do 3.4). The SVG export sets its own size.
+        autosize=True,
         plot_bgcolor="white",  # Background color of the plot area
         paper_bgcolor="white",  # Background color of the paper
     )
-    fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False, showticklabels=False, scaleratio=1)  # Hide x-axis gridlines, zero line, and ticks
-    fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False, showticklabels=False, scaleratio=1)  # Hide y-axis gridlines, zero line, and ticks
+    # Free zoom (To-Do 3.4): the axes are not locked to each other. The
+    # first view still has equally long ranges on both axes.
+    x_range, y_range, _, _, _, _ = square_fig(x, y)
+    fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False, range=x_range)
+    fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, range=y_range)
 
     for category in clusters:
         add_legend_entry(fig, cluster_name(category), markers[category], "grey", legend="legend")
