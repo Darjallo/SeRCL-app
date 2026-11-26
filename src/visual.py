@@ -46,6 +46,7 @@ def sorted_unique(values):
         list: The distinct values.
     """
     def sort_key(value):
+        """Numbers sort before text; numbers by value, text alphabetically."""
         is_number = isinstance(value, (int, float, np.number)) and not isinstance(value, bool)
         return (0, value, "") if is_number else (1, 0, str(value))
 
@@ -130,7 +131,15 @@ def parameter_lines(title, settings):
 
 def square_fig(x, y):
     """
-    Takes x and y values, defines the coordinates of a square frame around x and y
+    Compute square axis ranges around the points, with 5 % margin.
+
+    Args:
+        x, y (array-like): Point coordinates.
+
+    Returns:
+        tuple: (x_range, y_range, x_delta, y_delta, x_max, y_max).
+        x_range and y_range are [min, max] lists of equal length;
+        x_delta and y_delta are 10 % of the data spread.
     """
     x_min, x_max = min(x), max(x)
     y_min, y_max = min(y), max(y)
@@ -141,13 +150,13 @@ def square_fig(x, y):
     y_half = y_mid - y_min
     bigger = max(x_half, y_half)*1.05
 
-
-    x_range=[x_mid-bigger, x_mid+bigger]
-    y_range=[y_mid-bigger, y_mid+bigger]
+    x_range = [x_mid-bigger, x_mid+bigger]
+    y_range = [y_mid-bigger, y_mid+bigger]
 
     y_delta = 0.1*(y_max-y_min)
     x_delta = 0.1*(x_max-x_min)
     return x_range, y_range, x_delta, y_delta, x_max, y_max
+
 
 def add_legend_entry(fig, name, symbol, color, legend="legend"):
     """
@@ -282,21 +291,21 @@ def clustering_visual(x, y, groups, categories, hover_texts,
     # not in data coordinates, so they never overlap, whatever the shape of
     # the data.
     fig.update_layout(
-    xaxis_title="",
-    yaxis_title="",
-    showlegend=True,
-    # Left legend: HDBSCAN classes (marker shape)
-    legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
-                font=dict(size=24, color="black")),
-    # Right legend: known groups (marker colour)
-    legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
-                 font=dict(size=24, color="black")),
-    margin=dict(b=170),  # room for the parameter text below the plot
-    autosize=False,
-    width=900,
-    height=900,
-    plot_bgcolor="white",  # Background color of the plot area
-    paper_bgcolor="white",  # Background color of the paper
+        xaxis_title="",
+        yaxis_title="",
+        showlegend=True,
+        # Left legend: HDBSCAN classes (marker shape)
+        legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
+                    font=dict(size=24, color="black")),
+        # Right legend: known groups (marker colour)
+        legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
+                     font=dict(size=24, color="black")),
+        margin=dict(b=170),  # room for the parameter text below the plot
+        autosize=False,
+        width=900,
+        height=900,
+        plot_bgcolor="white",  # Background color of the plot area
+        paper_bgcolor="white",  # Background color of the paper
     )
     fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False, showticklabels=False, scaleratio=1)  # Hide x-axis gridlines, zero line, and ticks
     fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False, showticklabels=False, scaleratio=1)  # Hide y-axis gridlines, zero line, and ticks
@@ -328,7 +337,15 @@ def clustering_visual(x, y, groups, categories, hover_texts,
 
 def spimp_plot(df, df_norm, number):
     """
-    plot sample before and after processing
+    Show one sample's spectrum before and after SpImp, side by side.
+
+    Args:
+        df (pd.DataFrame): Data before SpImp, one row per sample.
+        df_norm (pd.DataFrame): Data after SpImp, same shape.
+        number (int): Row index of the sample to show (0 = first).
+
+    Returns:
+        go.Figure: The two-panel plot.
     """
 
     x = list(df.columns)
@@ -349,7 +366,6 @@ def spimp_plot(df, df_norm, number):
         go.Scatter(x=x, y=y_modified, mode='lines', line=dict(color='red'), name='Modified'),
         row=1, col=2
     )
-
 
     fig.update_xaxes(title_text=' ', row=1, col=1)
     fig.update_yaxes(title_text=' ', row=1, col=1)

@@ -1,83 +1,94 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
+SeRCL dashboard (Selection, Reduction, Clustering): the Streamlit app.
+
+Start it with:  streamlit run main.py
+
+The page runs top to bottom on every click. Each step (upload, noise
+filter, SpImp, UMAP, HDBSCAN, final plot) appears once the step before it
+is done; st.session_state remembers results between clicks.
+
 Created on Wed Sep 25 16:01:27 2024
 
 @author: Daria Savvateeva
-
 """
-
-import streamlit as st
-st.set_page_config(layout="wide")
 
 import random
 
 import numpy as np
 import pandas as pd
+import streamlit as st
 from matplotlib.colors import is_color_like
+
 import src.customtools as ct
 import src.forms as f
 import src.visual as v
 
-    
+# Must be the first Streamlit command on the page
+st.set_page_config(layout="wide")
+
+
 # Initialize session state variables
 DEFAULT_STATES = {
-                           "df_raw": pd.DataFrame(), # original data from file
-                           "main_label": [], 
-                           "labels": [], # all colums names that can be used as labels
-                           "df_vals_no_filter": pd.DataFrame(), # measurements only
-                           "df_vals": pd.DataFrame(), # after filtering
+    "df_raw": pd.DataFrame(),  # original data from file
+    "main_label": [],
+    "labels": [],  # all column names that can be used as labels
+    "df_vals_no_filter": pd.DataFrame(),  # measurements only
+    "df_vals": pd.DataFrame(),  # after filtering
 
-                           "step_1_ok": False,
-                           "step_2_ok": False,
-                           "step_3_2_ok": False, # umap 1 completed
-                           "step_3_fig_ok": False, # figure is created
-                           "df_norm": pd.DataFrame(),#normalised data (1 step)
+    "step_1_ok": False,
+    "step_2_ok": False,
+    "step_3_2_ok": False,  # umap 1 completed
+    "step_3_fig_ok": False,  # figure is created
+    "df_norm": pd.DataFrame(),  # normalised data (1 step)
 
-                           "df_dimred": [], # ndarray values
+    "df_dimred": [],  # ndarray values
 
-                           "umap_neigh": 15,
-                           "umap_min_dist": 0.5,
-                           "umap_ncomp": 2,
-                           "umap_metric": 'euclidian',
-                           # UMAP uses random numbers. Each session (browser tab)
-                           # starts with its own random seed; the user can change
-                           # it in the UMAP form. It is shown on the final plot.
-                           "umap_seed": random.randint(0, 99_999),
+    "umap_neigh": 15,
+    "umap_min_dist": 0.5,
+    "umap_ncomp": 2,
+    "umap_metric": 'euclidean',
+    # UMAP uses random numbers. Each session (browser tab)
+    # starts with its own random seed; the user can change
+    # it in the UMAP form. It is shown on the final plot.
+    "umap_seed": random.randint(0, 99_999),
 
-                           "step_4_fig_ok": False, # ready for the last step
-                           
-                           "hdbscan_min_cluster_size": 5,
-                           "hdbscan_min_samples": 5,
-                           "hdbscan_cluster_selection_epsilon":0.5,
-                           "hdbscan_cluster_selection_method": "eom",
-                           "hdbscan_allow_single_cluster": False,
-                           
-                           "class_categories": [], # labels predicted by model
-                           "class_proba": [], # prediction probabilities
-                           "clustered_data": None, # the data HDBSCAN was last run on
-                           "cluster_label": '',
-                           "hover_label": '',
-                           "custom_group_colors": {}, # dictionary
-                           }
- 
-    
+    "step_4_fig_ok": False,  # ready for the last step
+
+    "hdbscan_min_cluster_size": 5,
+    "hdbscan_min_samples": 5,
+    "hdbscan_cluster_selection_epsilon": 0.5,
+    "hdbscan_cluster_selection_method": "eom",
+    "hdbscan_allow_single_cluster": False,
+
+    "class_categories": [],  # labels predicted by model
+    "class_proba": [],  # prediction probabilities
+    "clustered_data": None,  # the data HDBSCAN was last run on
+    "cluster_label": '',
+    "hover_label": '',
+    "custom_group_colors": {},  # dictionary
+}
+
+
 for key, default_value in DEFAULT_STATES.items():
     if key not in st.session_state:
         st.session_state[key] = default_value
 
 # Helper functions
+
+
 @st.cache_data
 def file_upload(uploaded_file):
     """
-    Uploads file, verifies format, processes it, and handles preprocessing.
+    Read the uploaded file into a table (cached).
 
     Args:
-        uploaded_file (file): The uploaded file object.
-        
+        uploaded_file: The Streamlit upload.
+
     Returns:
-        pd.DataFrame: Processed DataFrame or None; if the file cannot be
-        read, the error message as text (shown to the user).
+        pd.DataFrame, str or None: The table; the error message as text if
+        the file cannot be read (shown to the user); None without a file.
     """
 
     if not uploaded_file:
@@ -87,20 +98,30 @@ def file_upload(uploaded_file):
         return df
     except Exception as e:
         return str(e)
-    
-    
+
 
 @st.cache_data
 def file_vals_labels(df_raw, data_type, labels, metadata):
+    """
+    Keep only the measurement columns, as numbers, with negatives set to 0.
 
+    Args:
+        df_raw (pd.DataFrame): The uploaded table.
+        data_type (str): "German" converts decimal commas to numbers.
+        labels (list): Label columns (left out).
+        metadata (list): Other metadata columns (left out).
+
+    Returns:
+        pd.DataFrame: The measurements.
+    """
     cols_vals = [c for c in list(df_raw.columns) if c not in labels and c not in metadata]
 
-    if data_type=='German':
+    if data_type == 'German':
         df_vals = ct.german_df_processing(df_raw[cols_vals])
     else:
         df_vals = df_raw[cols_vals]
 
-    return ct.set_negatives_to_zero(df_vals) # convert negatives to 0
+    return ct.set_negatives_to_zero(df_vals)  # convert negatives to 0
 
 
 @st.cache_data
@@ -110,6 +131,13 @@ def filter_features(df, percent):
 
     Cached: it runs on every page update, so the result is reused as long
     as the data and the percentage stay the same.
+
+    Args:
+        df (pd.DataFrame): The measurements.
+        percent (float): Threshold in percent of each column's maximum.
+
+    Returns:
+        pd.DataFrame: The filtered, row-normalised measurements.
     """
     return ct.noise_filter(df, percent)
 
@@ -117,9 +145,15 @@ def filter_features(df, percent):
 @st.cache_data
 def first_processing(df_data, dataprep1):
     """
-    Feature Selection (spimp)
-    """   
-        
+    Apply the chosen pretreatment (cached).
+
+    Args:
+        df_data (pd.DataFrame): Measurements after the noise filter.
+        dataprep1 (str): "SpImp", or anything else for no pretreatment.
+
+    Returns:
+        pd.DataFrame: The pretreated data.
+    """
     if dataprep1 == "SpImp":
         return ct.spimp(df_data)
     else:
@@ -127,9 +161,16 @@ def first_processing(df_data, dataprep1):
 
 
 @st.cache_data
-def scale_umap(df, scaler="StandardScaler"): # make kwargs
+def scale_umap(df, scaler="StandardScaler"):
     """
-    return dataframe
+    Scale the data before UMAP (cached).
+
+    Args:
+        df (pd.DataFrame): The pretreated data.
+        scaler (str): Passed to ct.normal; "StandardScaler" by default.
+
+    Returns:
+        pd.DataFrame: The scaled data.
     """
     return ct.normal(df, scaler)
 
@@ -141,6 +182,11 @@ def compute_umap(scaled, neigh, min_dist, ncomp, metric, seed):
 
     Cached: UMAP only runs again when the data or a UMAP setting changes.
     Changing labels or colours only redraws the plot.
+
+    Args:
+        scaled (pd.DataFrame): Scaled data, one row per sample.
+        neigh, min_dist, ncomp, metric, seed: UMAP settings (see
+            ct.apply_umap).
 
     Returns:
         np.ndarray: The embedding, one row per sample.
@@ -264,6 +310,7 @@ def clusters_match_data():
 
 # _____________________________________________________________________________
 
+
 col_ttl_1, col_ttl_2 = st.columns(2)
 with col_ttl_1:
     # Title of the app
@@ -277,16 +324,16 @@ with col_ttl_1:
 with col_ttl_2:
     st.image("BfR_Logo.png", width=400, )
 
-#______________________________________________________________________________
+# ______________________________________________________________________________
 # Create two columns for the layout
 st.divider()
 col_upl_1, col_upl_2 = st.columns(2)
 with col_upl_1:
     # 📌 Step 1: Data upload
-    
+
     # data type German or American
     # file formats csv, txt, xlsx
-    
+
     data_type, uploaded_file, submit_button_1 = f.data_upload_form()
 
 if submit_button_1 and uploaded_file:
@@ -297,17 +344,16 @@ if submit_button_1 and uploaded_file:
             st.error('Check data format. The data must contain at least one column with labels or metadata.')
     else:
         st.error(f"Error reading the file: {result}")
- 
-       
-if len(st.session_state['df_raw'])>0:
+
+
+if len(st.session_state['df_raw']) > 0:
     with col_upl_2:
         st.success("✅ File successfully uploaded. First 5 rows:")
         st.write(st.session_state['df_raw'].head())
 
-
     with col_upl_1:
         main_label, labels, metadata, submit_button_1_2 = f.data_metadata_labels(st.session_state['df_raw'])
-        
+
     if submit_button_1_2:
         st.session_state['main_label'] = main_label
         st.session_state['labels'] = labels
@@ -315,30 +361,28 @@ if len(st.session_state['df_raw'])>0:
         df_vals = file_vals_labels(st.session_state['df_raw'], data_type, labels, metadata)
         st.session_state['df_vals_no_filter'] = df_vals
         st.session_state["step_1_ok"] = True
-        
+
         with col_upl_2:
             st.subheader(':blue[Selected data for processing:]')
             st.dataframe(df_vals, key='row_values')
             st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
 
-    
-    
+
 if st.session_state["step_1_ok"]:
     st.divider()
     st.subheader('Optional step: use threshold for features')
-    col_filter1, col_filter2=st.columns(2)
-    
+    col_filter1, col_filter2 = st.columns(2)
+
     with col_filter1:
         percent, filter_submit = f.noise_filter_form()
-        # noise filter form 
-        
+
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
-    
+
     with col_filter2:
         st.subheader(':blue[Filtered data:]')
         st.dataframe(st.session_state['df_vals'], key='row_values')
-        #display table
-#______________________________________________________________________________
+
+# ______________________________________________________________________________
 # 📌 Step 2: First data processing step (SpImp)
 
 if st.session_state["step_1_ok"]:
@@ -347,31 +391,28 @@ if st.session_state["step_1_ok"]:
 
     with col_norm_1:
         dataprep1, sample_idx, submit_button_2 = f.data_norm_form(len(st.session_state['df_vals']))
-        
+
     if submit_button_2:
-        st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1) 
+        st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
         st.session_state["step_2_ok"] = True
-    
-    with col_norm_2: 
+
+    with col_norm_2:
         if st.session_state["step_2_ok"]:
             # Guard against edge-cases where state drops temporarily on cloud instances
             if st.session_state["df_norm"] is None or (isinstance(st.session_state["df_norm"], pd.DataFrame) and st.session_state["df_norm"].empty):
                 # If it dropped, re-compute it safely out of the button context
                 st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
-            
-     
 
             if len(st.session_state["df_norm"]) > 0:
-                if dataprep1=="SpImp":
+                if dataprep1 == "SpImp":
                     st.subheader(':blue[Data after SpImp processing:]')
                 else:
                     st.subheader(':blue[Data after no processing:]')
                 st.dataframe(st.session_state["df_norm"])
-                
-            
+
                 # Visualization
                 if dataprep1 == "SpImp":
-                    fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)   
+                    fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
                     st.plotly_chart(fig_spimp)
                 else:
                     st.warning("⚠ Are you sure you want no processing at this step?")
@@ -415,20 +456,19 @@ if st.session_state["step_4_fig_ok"] and not clusters_are_current:
 if clusters_are_current:
     col_step2_1, col_step2_2 = st.columns(2)
     with col_step2_2:
-        l, l_button = f.select_label()
-        st.session_state["cluster_label"] = l
-        h, h_button = f.select_hover()
-        st.session_state["hover_label"] = h
-        # add color and countur selection
-        # if user wants change colors:
+        label, label_button = f.select_label()
+        st.session_state["cluster_label"] = label
+        hover, hover_button = f.select_hover()
+        st.session_state["hover_label"] = hover
+        # Optional: the user can give any group its own colour
         with st.expander(label="Customise colours of the data", expanded=False):
             st.write("define colours here")
             unique_groups = v.sorted_unique(current_groups())
-            col_drop1, col_drop2 = st.columns([1,2])
+            col_drop1, col_drop2 = st.columns([1, 2])
             with col_drop1:
                 selected_group_name = st.selectbox("Search for a label:", options=unique_groups)
             with col_drop2:
-                custom_color = st.text_input(f"Custom Color for :rainbow[{selected_group_name}]", value="", #label_visibility='collapsed',
+                custom_color = st.text_input(f"Custom Color for :rainbow[{selected_group_name}]", value="",
                                              help="A hex code such as #1F77B4, or a colour name such as red")
             # Only store colours the plot can draw; anything else would crash it
             custom_color = custom_color.strip()
@@ -438,12 +478,9 @@ if clusters_are_current:
                 else:
                     st.error(f"'{custom_color}' is not a colour. Use a hex code "
                              "such as #1F77B4 or a colour name such as red.")
-                
-                
-            # create dictionary with new colours, save to session state
-            # add option to reset the dictionary with colors
-            
-            
+            # TODO: add a button to reset the custom colours
+
+        # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
         vals = st.session_state["df_dimred"]
         fig_hdbscan = v.clustering_visual(
             vals[:, 0], vals[:, 1],
@@ -455,10 +492,8 @@ if clusters_are_current:
             hdbscan_info=hdbscan_info(),
         )
     st.plotly_chart(fig_hdbscan, use_container_width=True)
-# in the very end clustering of hdbscan + umap
-    
 
-# download final table
+    # Table of the results (UMAP coordinates, cluster, probability) to download
     with st.expander(label="Do you wish to display the data after processing and download it?", expanded=False):
         st.subheader("Projected data and its classification:")
         st.write("Navigate to the right upper corner of the table to download it")
@@ -466,20 +501,13 @@ if clusters_are_current:
         final_table['category'] = st.session_state["class_categories"]
         final_table['probability'] = st.session_state["class_proba"]
         st.dataframe(final_table)
-                
-# download svg image
 
+    # SVG export of the final plot
     if 'fig_hdbscan' in locals():
-       
         new_file_name, width, height, scale, submit_button_fig = f.svg_save_form()
         if submit_button_fig:
             with st.spinner("Generating SVG..."):
                 image = fig_hdbscan.to_image(format='svg', width=width, height=height, scale=scale)
-        
+
             # Download the image with the new file name
-            st.download_button(label='Download svg', data=image, file_name=f"{new_file_name}.svg", mime='image/svg+xml')       
-    
-        
-
-
-        
+            st.download_button(label='Download svg', data=image, file_name=f"{new_file_name}.svg", mime='image/svg+xml')

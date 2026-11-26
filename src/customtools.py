@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
+Calculations of the SeRCL pipeline: reading files, noise filter, SpImp,
+scaling, UMAP and HDBSCAN.
+
 Created on Wed Sep 25 16:50:31 2024
 
 @author: Daria Savvateeva
@@ -78,6 +81,16 @@ def file2df(uploaded_file):
 
 
 def german_df_processing(df):
+    """
+    Convert numbers written with a decimal comma ("1,5") to numbers (1.5).
+
+    Args:
+        df (pd.DataFrame): Measurements as read from a German-style file.
+
+    Returns:
+        pd.DataFrame: The same table; text values are converted, values
+        that are already numbers stay unchanged.
+    """
     df_transformed = df.map(
         lambda x: float(x.replace(",", ".")) if isinstance(x, str) else x
     )
@@ -85,24 +98,43 @@ def german_df_processing(df):
 
 
 def set_negatives_to_zero(df):
-    
-    # threshold above 0
-    df = df.map(lambda x: 0 if (isinstance(x, (int, float)) and x < 0) else x)
+    """
+    Set negative measurement values to 0.
 
-    return df
- 
+    Args:
+        df (pd.DataFrame): Measurements.
+
+    Returns:
+        pd.DataFrame: The same table with every negative number replaced by
+        0; other values (including text) are unchanged.
+    """
+    return df.map(lambda x: 0 if (isinstance(x, (int, float)) and x < 0) else x)
+
+
 def noise_filter(df, t):
     """
-    normalize row-wise, the sum along the row is 1
-    apply the noise threshold column-wise
-    normalize the data again row-wise
-   
+    Remove small values ("noise") from each column.
+
+    1. Normalise each row so it sums to 1 (L1 normalisation).
+    2. In each column, set values below t % of that column's maximum to 0.
+    3. Normalise each row again so it sums to 1.
+
+    With t = 0 nothing is removed, but the rows are still normalised.
+
+    Args:
+        df (pd.DataFrame): Measurements, one row per sample.
+        t (float): Threshold in percent of each column's maximum (0-100).
+
+    Returns:
+        pd.DataFrame: The filtered, row-normalised table.
     """
     # normalize row-wise so that the sum along each row is 1
     df_copy = df.copy()
     vals = normalize(df_copy.values, norm='l1', axis=1)
     df_n = pd.DataFrame(vals, columns=df_copy.columns)
+
     def process_col(col):
+        """Set values below t % of the column maximum to 0."""
         col_max = col.max()
         threshold = col_max * t / 100
         return col.apply(lambda x: x if x >= threshold else 0)
@@ -114,11 +146,24 @@ def noise_filter(df, t):
 
 def spimp(df):
     """
-    input: data after the noise filter
-    applies the SpImp formula
-    returns dataframe
+    Apply SpImp (Species Importance) to the measurements.
+
+    For sample i and variable j:
+
+        SpImp_ij = (x_ij / SF_i) * log10((N + 1) / (nt_j + 1))
+
+    where SF_i is the sum of row i, N the number of samples and nt_j the
+    number of samples with a value > 0 in column j. Variables present in
+    every sample get weight 0; rare variables get a high weight. Rows that
+    sum to 0 are kept as they are.
+
+    Args:
+        df (pd.DataFrame): Measurements after the noise filter, one row per
+            sample.
+
+    Returns:
+        pd.DataFrame: The SpImp values, same shape and columns as df.
     """
-    
     # Precompute constants and data needed for vectorized operations
     tot_smpl_nmbr = len(df)
 
@@ -144,17 +189,24 @@ def spimp(df):
 
     # For rows where x_j == 0, retain original values
     data[~mask_nonzero] = df.loc[~mask_nonzero].values
-    
+
     out_df = pd.DataFrame(data, columns=df.columns)
-    return out_df   
+    return out_df
 
 
 def normal(df, method):
     """
-    normalization of the data
+    Scale each column before UMAP.
 
+    Args:
+        df (pd.DataFrame): Data after SpImp, one row per sample.
+        method (str): "StandardScaler" scales every column to mean 0 and
+            standard deviation 1; any other value leaves df unchanged.
+
+    Returns:
+        pd.DataFrame: The scaled table, same columns as df.
     """
-    if method=="StandardScaler":
+    if method == "StandardScaler":
         vals = StandardScaler().fit_transform(df.values)
         return pd.DataFrame(vals, columns=df.columns)
     else:
@@ -181,7 +233,7 @@ def apply_umap(vals, neigh, min_dist, ncomp, m, seed=None):
     reducer = umap.UMAP(n_neighbors=neigh, min_dist=min_dist,
                         n_components=ncomp, metric=m, random_state=seed)
     embedding = reducer.fit_transform(vals)
-    return embedding # ndarray
+    return embedding  # ndarray
 
 
 def run_hdbscan(values, min_cluster_size=5, min_samples=5, epsilon=0.5,

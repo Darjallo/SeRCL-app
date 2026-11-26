@@ -1,26 +1,33 @@
 # -*- coding: utf-8 -*-
 """
+Streamlit forms of the SeRCL app: one function per step the user fills in.
+
 Created on Thu Mar 20 17:15:54 2025
 
 @author: Daria Savvateeva
 """
 
 import streamlit as st
-import re
+
 
 # 1  data upload form
 def data_upload_form():
     """
-    Displays the file upload form and returns user inputs.
+    Show the file upload form.
+
+    Returns:
+        tuple: (data_type, uploaded_file, submit_button). data_type is
+        "American" or "German" (decimal comma); uploaded_file is the
+        Streamlit upload or None; submit_button is True when pressed.
     """
     with st.form("data_upload_form"):
         st.write("### Upload and configure your data")
         # Data type selection
-        data_type = st.radio("Please select data type of your file:", 
-                             ["American", "German"], 
-                             index=0)  
+        data_type = st.radio("Please select data type of your file:",
+                             ["American", "German"],
+                             index=0)
         # File uploader
-        uploaded_file = st.file_uploader("Choose a file", 
+        uploaded_file = st.file_uploader("Choose a file",
                                          type=["csv", "txt", "xlsx"])
         # Submit button
         submit_button = st.form_submit_button("Submit")
@@ -30,12 +37,25 @@ def data_upload_form():
 
 # 1.2 metadata and labels
 def data_metadata_labels(df):
+    """
+    Let the user say where the measurements start and which columns are labels.
 
-    # Get columns that contain at least 2 letters
+    Also stores all metadata column names in st.session_state["full_metadata"]
+    (used for the hover label choice).
+
+    Args:
+        df (pd.DataFrame): The uploaded table.
+
+    Returns:
+        tuple: (main_label, labels, metadata_unused, submit_button).
+        main_label is a one-item list with the main label column; labels
+        lists the main and additional label columns; metadata_unused lists
+        the other metadata columns.
+    """
     cols = list(df.columns)
     st.warning('The table has to contain at least one column with labels or metadata.')
-    n = st.number_input('The measurements start from column number ', min_value=2, 
-                    max_value=len(cols), value="min", step=1,) - 1
+    n = st.number_input('The measurements start from column number ', min_value=2,
+                        max_value=len(cols), value="min", step=1,) - 1
     metadata = cols[:n]
     st.session_state['full_metadata'] = metadata
     st.write('Columns with labels and/or metadata:')
@@ -47,83 +67,111 @@ def data_metadata_labels(df):
         index=None,
         placeholder="",
     )
-    
+
     # Let the user select label columns
     labels = st.multiselect(
         "Select column(s) that shall be used as additional labels, groups or unique identifiers",
         metadata,
         []
     )
-    
+
     # Dynamically show metadata as "the rest" of the columns
     metadata_unused = [c for c in metadata if c not in labels and c not in [label_main]]
-    
+
     st.write("Metadata columns that are not relevant for visual analysis:")
     st.write(', '.join(metadata_unused))
-    
+
     # Optional: use a form just for final confirmation
     with st.form("confirm_form"):
         submit_button = st.form_submit_button("Submit")
 
     return [label_main], list(set(labels+[label_main])), metadata_unused, submit_button
 
+
 # 1.3 noise filter for features
 def noise_filter_form():
+    """
+    Show the optional noise filter (see customtools.noise_filter).
+
+    Returns:
+        tuple: (percent, submit_button). percent is 0-100; 0 = no filter.
+    """
     with st.form("noise filter"):
-        percent = st.slider("% of feature value considered as noise", 
-                           min_value=0, max_value=100, value=0)
+        percent = st.slider("% of feature value considered as noise",
+                            min_value=0, max_value=100, value=0)
         submit_button = st.form_submit_button("Submit")
     return percent, submit_button
 
+
 # 2 data normalisation form
 def data_norm_form(max_val):
+    """
+    Let the user choose the pretreatment (SpImp or none) and a sample to plot.
+
+    Args:
+        max_val (int): Number of samples; the sample slider goes up to max_val - 1.
+
+    Returns:
+        tuple: (dataprep1, sample_idx, submit_button). dataprep1 is "None",
+        "SpImp" or None (nothing chosen yet); sample_idx is the row to plot.
+    """
     with st.form("data_normalise_form"):
         st.write("### Normalise Your Data (Pretreatment and Scaling)")
-    
+
         # Select data normalisation algorithm
-        dataprep1 = st.selectbox("Select an action", 
+        dataprep1 = st.selectbox("Select an action",
                                  ["None", "SpImp"],
-                                 index=None, # no option is selected initially
+                                 index=None,  # no option is selected initially
                                  )
-        sample_idx = st.slider("Select a sample to display", 
-                           min_value=0, max_value=max_val-1)
-            
+        sample_idx = st.slider("Select a sample to display",
+                               min_value=0, max_value=max_val-1)
+
         # Submit button
         submit_button = st.form_submit_button("Submit")
     return dataprep1, sample_idx, submit_button
 
+
 # 3 UMAP parameters
 def umap_params_form():
+    """
+    Show the UMAP settings and store them in st.session_state.
+
+    Stores umap_neigh, umap_min_dist, umap_ncomp, umap_metric and umap_seed.
+    The neighbours slider goes up to a quarter of the number of samples.
+
+    Returns:
+        bool: True when Submit was pressed.
+    """
     data_len = len(st.session_state['df_vals'])
     max_val = int(data_len/4)
     v = int(max_val/2)
     with st.form("umap_params"):
         st.write("#### UMAP parameters")
-        neigh = st.slider("Select the number of neighbors", 
+        neigh = st.slider("Select the number of neighbors",
                           min_value=1, max_value=max_val, value=v, help="Balances of the local structure versus global structure of the data. \
                         Low values: Focus on the local structure present in the data.\
                         High values: Focus on the larger neighborhoods losing the fine structure.")
         # should be dependent on the data size (up to 1/4)
-        
-        min_dist = st.slider("Select the distance", 
+
+        min_dist = st.slider("Select the distance",
                              min_value=0.0, max_value=1.0, value=0.5, help="Controls how closely the points will be represented on the dimensional reduced plot.\
                                  Low values: show more clustered points.\
                                 High values: tend to prevent clusters from forming, preserving the broad topological structure.")
         # controls how tightly UMAP is allowed to pack points together
-        
-        ncomp = st.number_input("Number of components (dimensions)", 
-                              min_value=1, value=2)
-        # dimensionality of the reduced dimension space 
-        
+
+        ncomp = st.number_input("Number of components (dimensions)",
+                                min_value=1, value=2)
+        # dimensionality of the reduced dimension space
+
         # Not offered because they crash on spectral data:
         # 'haversine' only works for 2-column data (latitude/longitude);
         # 'seuclidean' divides by each column's variance, which is 0 for
         # all-zero columns (e.g. an excluded water region).
-        metric = st.selectbox('Metric', ['euclidean', 'manhattan', 'chebyshev', 'minkowski', \
-                                         'canberra', 'braycurtis',\
-                                         'mahalanobis', 'wminkowski',\
-                                         'cosine', 'correlation',\
-                                         'hamming', 'jaccard', 'dice', 'russellrao', 'kulsinski',\
+        metric = st.selectbox('Metric', ['euclidean', 'manhattan', 'chebyshev', 'minkowski',
+                                         'canberra', 'braycurtis',
+                                         'mahalanobis', 'wminkowski',
+                                         'cosine', 'correlation',
+                                         'hamming', 'jaccard', 'dice', 'russellrao', 'kulsinski',
                                          'rogerstanimoto', 'sokalmichener', 'sokalsneath', 'yule'],
                               help="Determines how the distances between the points in the multidimensional space are calculated.")
         # how distance is computed
@@ -146,19 +194,29 @@ def umap_params_form():
 
 # 4 HDBSCAN parameters (run on the UMAP result)
 def hdbscan_params_form():
+    """
+    Show the HDBSCAN settings and store them in st.session_state.
+
+    Stores hdbscan_min_cluster_size, hdbscan_min_samples,
+    hdbscan_cluster_selection_epsilon, hdbscan_cluster_selection_method and
+    hdbscan_allow_single_cluster.
+
+    Returns:
+        bool: True when Submit was pressed.
+    """
     with st.form("hdbscan_params"):
         st.write("#### HDBSCAN parameters")
-        min_cluster_size = st.slider("Select the minimum cluster size", \
+        min_cluster_size = st.slider("Select the minimum cluster size",
                                      min_value=2, max_value=20,
                                      help="Sets the smallest group of samples for it to be considered a cluster.")
-        min_samples = st.slider("Select minimum amount of samples in a cluster", \
-                                     min_value=1, max_value=20,
-                                     help="Controls how conservative the clustering will be.\
+        min_samples = st.slider("Select minimum amount of samples in a cluster",
+                                min_value=1, max_value=20,
+                                help="Controls how conservative the clustering will be.\
                                          Low values: Tends to include all samples in a cluster.\
                                         High values: will mark more and more samples as being “noise” not including them in a cluster.")
-        cluster_selection_epsilon = st.slider("Select cluster selection epsilon", \
-                                     min_value=0.0, max_value=1.0, value=0.5,
-                                     help="This parameter affects the cluster merging, being the minimum distance for two clusters to be \
+        cluster_selection_epsilon = st.slider("Select cluster selection epsilon",
+                                              min_value=0.0, max_value=1.0, value=0.5,
+                                              help="This parameter affects the cluster merging, being the minimum distance for two clusters to be \
                                          separate from each other. This parameter is very useful when using a low Minimum Cluster Size, \
                                              but too many small clusters are formed, high values here would merge these clusters into \
                                                  bigger ones. ")
@@ -179,24 +237,40 @@ def hdbscan_params_form():
     return submit_button
 
 
-
 def select_label():
+    """
+    Let the user choose which label column colours the plots.
+
+    Returns:
+        tuple: (label, submit_button). label is a column name, or "" for
+        the main label.
+    """
     with st.form("clustering label"):
-        l = st.selectbox('Choose a label for your data:', ['']+st.session_state["labels"])
+        label = st.selectbox('Choose a label for your data:', [''] + st.session_state["labels"])
         submit_button = st.form_submit_button("Submit")
-    return l, submit_button
+    return label, submit_button
+
 
 def select_hover():
+    """
+    Let the user choose which metadata column is shown on mouse-over.
+
+    Returns:
+        tuple: (column, submit_button).
+    """
     with st.form("label on hovering"):
         h = st.selectbox('Choose a label on hovering:', st.session_state['full_metadata'])
         submit_button = st.form_submit_button("Submit")
     return h, submit_button
 
 
-
 def svg_save_form():
     """
-    select figure parameters
+    Let the user set the file name and size of the SVG export.
+
+    Returns:
+        tuple: (file_name, width, height, scale, submit_button). Width and
+        height are in pixels; scale multiplies both.
     """
     with st.form("svg parameters"):
         st.write("### Define parameters of the svg image")
@@ -204,6 +278,6 @@ def svg_save_form():
         width = st.number_input("Export width (px)", min_value=100, value=1500)
         height = st.number_input("Export height (px)", min_value=100, value=1500)
         scale = st.slider("Export scale (multiplier)", min_value=1, max_value=5, value=1)
-              
+
         submit_button = st.form_submit_button("Submit")
     return new_file_name, width, height, scale, submit_button
