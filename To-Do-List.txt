@@ -1,0 +1,66 @@
+SeRCL dashboard - To-Do list
+============================
+Open points noted during the code clean-up (November 2026).
+
+
+1. StandardScaler cancels the SpImp weights before UMAP   [discuss with Daria]
+---------------------------------------------------------------------------
+What happens
+- SpImp multiplies each variable (column) by a weight:
+  log10((N + 1) / (nt_j + 1)).
+- Before UMAP, the app applies StandardScaler: each variable is centred
+  and divided by its own standard deviation. That removes any constant
+  factor on a variable, so the SpImp weight disappears again.
+- What still reaches UMAP from SpImp: variables present in every sample
+  get weight 0 and are therefore removed (17 of 60 in the test data).
+- The row part of SpImp (dividing by the row sum) changes nothing either,
+  because the noise filter already makes every row sum to 1.
+
+Measured (tests/data/example_spectra.txt, app's own functions)
+- UMAP input with vs without the SpImp weights: max difference 2e-15 at
+  0 % noise filter and 3e-15 at 5 % (= computer rounding, i.e. identical).
+
+What the UMAP documentation says (umap-learn.readthedocs.io, Nov 2026)
+- Scaling is NOT required by the UMAP algorithm; the docs treat it as a
+  choice that depends on the data.
+- FAQ "Should I normalise my features?": usually yes, but it depends.
+  Scale features that are roughly independent and in different units
+  (to make them comparable); do not scale per feature when the features
+  have a meaningful relationship to each other.
+- "How to Use UMAP" tutorial: scales the penguin data (measurements in
+  different units: mm and g), but uses the digits images unscaled.
+- "UMAP for Clustering": no scaling advice; the example uses raw data.
+- The docs say nothing about how the metric (euclidean, cosine,
+  correlation, ...) interacts with feature scaling.
+- Note: binned NMR spectra are all in the same unit and neighbouring bins
+  are related, which is closer to the "do not scale per feature" case.
+
+Options
+a) Keep as is and document it in the README/paper. Results unchanged.
+b) Skip StandardScaler after SpImp, or make it optional in the UMAP form.
+   SpImp weights then shape the UMAP plot. Results change.
+c) Use a scaling that keeps (part of) the weights, e.g. mean-centring
+   only or Pareto scaling. Results change.
+Before deciding: compare (a), (b) and (c) on the BfR wine data.
+
+
+2. Other open points found during the clean-up
+----------------------------------------------
+- SVG export hangs on Windows: kaleido 0.2.1 hangs even on a trivial
+  figure in the local UMAP_Dashboard environment. Check on Streamlit
+  Cloud; look at it together with pinning the package versions.
+- Results table has no sample names: the download only has UMAP
+  coordinates, category and probability, so rows can only be matched to
+  samples by their order. Add the main label / sample ID column.
+- UMAP crashes with 1 component (the plots read a second column) and with
+  fewer than 8 samples (the neighbours slider gets an invalid range).
+- Yes/no metrics in the UMAP list (jaccard, dice, russellrao, kulsinski,
+  rogerstanimoto, sokalmichener, sokalsneath, yule) run but separate
+  nothing after StandardScaler: keep, explain or remove?
+- German CSV exports from Excel may use an older text encoding (cp1252);
+  sample names with ä, ö, ü, ß might fail to load. Test with a real file.
+- Error message for unreadable files comes straight from pandas and is
+  technical; make it friendlier.
+- Add a button to reset custom colours (TODO in main.py).
+- 110 code lines are longer than 79 characters (mostly help texts);
+  decide on a line-length limit (PEP 8 allows up to 99/100 for a team).
