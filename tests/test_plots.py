@@ -84,6 +84,30 @@ def test_final_plot_shows_the_settings_below_the_plot():
     assert "Min cluster size = 2" in texts
 
 
+def test_gradient_replaces_group_colours_with_a_colour_bar():
+    """
+    "Colour as gradient": points are coloured by their number along one
+    colour scale with a colour bar; there is no group legend.
+    """
+    years = [2019, 2020, 2021, 2022, 2023, 2024]
+    for fig in (final_plot_with_gradient(years),
+                v.dim_red_visual(np.arange(6), np.arange(6), years,
+                                 colour_values=years, colour_title="Year")):
+        assert fig.layout.coloraxis.colorbar.title.text == "Year"
+        assert (fig.layout.coloraxis.cmin, fig.layout.coloraxis.cmax) == (2019, 2024)
+        group_legend = "legend2" if len(fig.layout.annotations) else "legend"
+        assert legend_names(fig, group_legend) == []
+
+
+def final_plot_with_gradient(values):
+    """The final plot with 'Colour as gradient' on."""
+    return v.clustering_visual(
+        x=np.arange(len(values)), y=np.arange(len(values)),
+        groups=values, categories=np.zeros(len(values), dtype=int),
+        hover_texts=[str(value) for value in values],
+        colour_values=values, colour_title="Year")
+
+
 def test_umap_plot_lists_groups_in_fixed_order():
     """The UMAP plot's legend lists the groups in the same fixed order."""
     fig = v.dim_red_visual(np.arange(6), np.arange(6), GROUPS)

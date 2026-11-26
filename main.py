@@ -69,6 +69,7 @@ DEFAULT_STATES = {
     "cluster_label": '',
     "hover_label": '',
     "custom_group_colors": {},  # dictionary
+    "colour_gradient": False,  # numerical label shown as a colour scale (3.6)
 
     # Remembered when each step is submitted, for the report (To-Do 3.9)
     "file_name": "",
@@ -220,25 +221,62 @@ def run_umap_and_plot(df_norm):
                              st.session_state["umap_seed"])
     st.session_state["df_dimred"] = embedding
     fig = v.dim_red_visual(embedding[:, 0], embedding[:, 1], current_groups(),
-                           st.session_state["custom_group_colors"])
+                           st.session_state["custom_group_colors"],
+                           colour_values=gradient_values(),
+                           colour_title=current_label_column())
     st.plotly_chart(fig)
+
+
+def current_label_column():
+    """
+    The label column used to colour the plots.
+
+    The column chosen under "Choose a label for your data", or the main
+    label if none is chosen.
+
+    Returns:
+        The column name.
+    """
+    main_label = st.session_state["main_label"]
+    if isinstance(main_label, list):
+        main_label = main_label[0]
+    return st.session_state["cluster_label"] or main_label
 
 
 def current_groups():
     """
     The group of each sample, used to colour the plots.
 
-    Taken from the label column chosen under "Choose a label for your data",
-    or from the main label if none is chosen.
+    Returns:
+        list: One group per sample (see current_label_column).
+    """
+    return st.session_state["df_raw"][current_label_column()].tolist()
+
+
+def label_is_numerical():
+    """
+    True if the label column used for colours contains numbers.
+
+    Only then can it be shown as a gradient (To-Do 3.6).
 
     Returns:
-        list: One group per sample.
+        bool
     """
-    main_label = st.session_state["main_label"]
-    if isinstance(main_label, list):
-        main_label = main_label[0]
-    column = st.session_state["cluster_label"] or main_label
-    return st.session_state["df_raw"][column].tolist()
+    column = st.session_state["df_raw"][current_label_column()]
+    return (pd.api.types.is_numeric_dtype(column)
+            and not pd.api.types.is_bool_dtype(column))
+
+
+def gradient_values():
+    """
+    The numbers to colour the points by, if "Colour as gradient" is on.
+
+    Returns:
+        list or None: One number per sample; None = one colour per group.
+    """
+    if st.session_state["colour_gradient"] and label_is_numerical():
+        return st.session_state["df_raw"][current_label_column()].tolist()
+    return None
 
 
 def hover_texts():
@@ -547,11 +585,19 @@ if clusters_are_current:
     with col_step2_2:
         label, label_button = f.select_label()
         st.session_state["cluster_label"] = label
+        # A numerical label can be shown as a colour scale (To-Do 3.6)
+        if label_is_numerical():
+            st.toggle("Colour as gradient", key="colour_gradient",
+                      help=f"'{current_label_column()}' contains numbers: colour the "
+                           "points along a colour scale (with a colour bar) instead of "
+                           "one colour per value.")
         hover, hover_button = f.select_hover()
         st.session_state["hover_label"] = hover
         # Optional: the user can give any group its own colour
         with st.expander(label="Customise colours of the data", expanded=False):
             st.write("define colours here")
+            if gradient_values() is not None:
+                st.info("Custom colours are not used while 'Colour as gradient' is on.")
             unique_groups = v.sorted_unique(current_groups())
             col_drop1, col_drop2 = st.columns([1, 2])
             with col_drop1:
@@ -579,6 +625,8 @@ if clusters_are_current:
             custom_colours=st.session_state["custom_group_colors"],
             umap_info=umap_info(),
             hdbscan_info=hdbscan_info(),
+            colour_values=gradient_values(),
+            colour_title=current_label_column(),
         )
     st.plotly_chart(fig_hdbscan, use_container_width=True)
 

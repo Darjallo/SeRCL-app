@@ -22,6 +22,9 @@ from plotly.subplots import make_subplots
 # spread evenly along the "turbo" colour scale instead, so none repeats.
 GROUP_PALETTE = [to_hex(plt.cm.tab10(i)) for i in range(10)] + [c.lower() for c in qualitative.Dark24]
 
+# Colour scale for numerical labels shown as a gradient ("Colour as gradient")
+GRADIENT_SCALE = "Viridis"
+
 # Marker shapes for the HDBSCAN clusters, given out in this order
 PLOTLY_MARKERS = [
     "circle",
@@ -211,7 +214,30 @@ def add_group_legend(fig, unique_groups, colours, legend="legend"):
         add_legend_entry(fig, str(group), 'circle', colours[group], legend)
 
 
-def dim_red_visual(x, y, groups, custom_colours=None):
+def gradient_colour_axis(colour_values, colour_title, font_colour=None):
+    """
+    Layout settings for colouring points along a colour scale.
+
+    Args:
+        colour_values (list): The number of each sample.
+        colour_title (str): Title of the colour bar (the label's name).
+        font_colour (str): Colour of the colour bar text; None = theme default.
+
+    Returns:
+        dict: Plotly "coloraxis" settings, with a colour bar right of the plot.
+    """
+    values = np.asarray(colour_values, dtype=float)
+    font = dict(size=16, color=font_colour) if font_colour else dict(size=16)
+    return dict(
+        colorscale=GRADIENT_SCALE,
+        cmin=np.nanmin(values), cmax=np.nanmax(values),
+        colorbar=dict(title=dict(text=str(colour_title), font=font),
+                      tickfont=font, x=1.02, xanchor='left'),
+    )
+
+
+def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
+                   colour_title=""):
     """
     Plot the UMAP result, each sample coloured by its group.
 
@@ -219,21 +245,30 @@ def dim_red_visual(x, y, groups, custom_colours=None):
         x, y (array-like): The first two UMAP coordinates of each sample.
         groups (list): The group (known label) of each sample.
         custom_colours (dict): Optional {group: colour} chosen by the user.
+        colour_values (list): Optional number of each sample. If given, the
+            points are coloured along a colour scale with a colour bar
+            ("Colour as gradient") instead of one colour per group.
+        colour_title (str): Title of the colour bar.
 
     Returns:
         go.Figure: The plot.
     """
+    gradient = colour_values is not None
     unique_groups = sorted_unique(groups)
     colours = group_colours(unique_groups, custom_colours)
 
     fig = go.Figure()
 
+    if gradient:
+        marker_colour = dict(color=list(colour_values), coloraxis="coloraxis")
+    else:
+        marker_colour = dict(color=[colours[group] for group in groups])
     fig.add_trace(go.Scatter(
         x=x,
         y=y,
         mode='markers',
         marker=dict(
-            color=[colours[group] for group in groups],
+            **marker_colour,
             symbol='circle',
             size=20,
             opacity=0.6,
@@ -255,12 +290,16 @@ def dim_red_visual(x, y, groups, custom_colours=None):
     fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False,
                      showticklabels=False, range=y_range, scaleratio=1)
 
-    add_group_legend(fig, unique_groups, colours)
+    if gradient:
+        fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title))
+    else:
+        add_group_legend(fig, unique_groups, colours)
     return fig
 
 
 def clustering_visual(x, y, groups, categories, hover_texts,
-                      custom_colours=None, umap_info=None, hdbscan_info=None):
+                      custom_colours=None, umap_info=None, hdbscan_info=None,
+                      colour_values=None, colour_title=""):
     """
     Plot the final result: UMAP coordinates, colour = group, shape = HDBSCAN cluster.
 
@@ -272,24 +311,33 @@ def clustering_visual(x, y, groups, categories, hover_texts,
         custom_colours (dict): Optional {group: colour} chosen by the user.
         umap_info (dict): UMAP settings printed below the plot, {name: value}.
         hdbscan_info (dict): HDBSCAN settings printed below the plot, {name: value}.
+        colour_values (list): Optional number of each sample. If given, the
+            points are coloured along a colour scale with a colour bar
+            ("Colour as gradient") instead of one colour per group.
+        colour_title (str): Title of the colour bar.
 
     Returns:
         go.Figure: The plot.
     """
+    gradient = colour_values is not None
     unique_groups = sorted_unique(groups)
     colours = group_colours(unique_groups, custom_colours)
     clusters = sorted_clusters(categories)
     markers = cluster_markers(clusters)
+    if gradient:
+        point_colours = [dict(color=[value], coloraxis="coloraxis") for value in colour_values]
+    else:
+        point_colours = [dict(color=colours[group]) for group in groups]
 
     noise_border = dict(color='Black', width=2)
     fig = go.Figure()
-    for x_i, y_i, text, group, category in zip(x, y, hover_texts, groups, categories):
+    for x_i, y_i, text, point_colour, category in zip(x, y, hover_texts, point_colours, categories):
         fig.add_trace(go.Scatter(
             x=[x_i],
             y=[y_i],
             mode='markers',
             marker=dict(
-                color=colours[group],
+                **point_colour,
                 symbol=markers[category],
                 size=20,
                 opacity=0.6,
@@ -327,7 +375,10 @@ def clustering_visual(x, y, groups, categories, hover_texts,
     for category in clusters:
         add_legend_entry(fig, cluster_name(category), markers[category], "grey", legend="legend")
 
-    add_group_legend(fig, unique_groups, colours, legend="legend2")
+    if gradient:
+        fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title, "black"))
+    else:
+        add_group_legend(fig, unique_groups, colours, legend="legend2")
 
     # One text block per algorithm, below the plot: UMAP on the left half,
     # HDBSCAN on the right half. "<br>" starts a new line.
