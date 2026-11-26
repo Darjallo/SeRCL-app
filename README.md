@@ -107,6 +107,10 @@ Arrange your data as **one table with one row per sample**:
 - **Then the measurement columns**, one per variable (e.g. NMR bin).
 - **File types:** `.xlsx`, `.csv` or `.txt`. In `.csv` and `.txt` files the
   columns may be separated by tabs, semicolons or commas; SeRCl detects which.
+  CSV files saved by Excel as *CSV (Trennzeichen-getrennt)* or *CSV UTF-8*
+  both work, including ä, ö, ü and ß.
+- **Completely empty rows and columns** (e.g. a blank column between the
+  metadata and the measurements) are ignored.
 - **Decimal commas** (e.g. `1,53`, as in German Excel exports): select
   **German** when uploading.
 - **Negative values** are set to 0.

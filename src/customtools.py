@@ -51,17 +51,63 @@ def detect_separator(file):
     return max(CANDIDATE_SEPARATORS, key=lambda sep: counts[sep])
 
 
+def read_text_table(file):
+    """
+    Read a .csv or .txt table, detecting the column separator and encoding.
+
+    The text is read as UTF-8 first (also Excel's "CSV UTF-8"). If that
+    fails, it is read as Windows-1252, the encoding German Excel uses for
+    its default "CSV (Trennzeichen-getrennt)" files, so ä, ö, ü and ß
+    are read correctly in both cases.
+
+    Args:
+        file: An open file, e.g. a Streamlit upload.
+
+    Returns:
+        pd.DataFrame: The table as it is in the file.
+    """
+    separator = detect_separator(file)
+    try:
+        return pd.read_csv(file, sep=separator, encoding="utf-8")
+    except UnicodeDecodeError:
+        file.seek(0)
+        return pd.read_csv(file, sep=separator, encoding="cp1252")
+
+
+def drop_empty_rows_and_columns(df):
+    """
+    Remove rows and columns that contain nothing.
+
+    Excel files often contain rows or columns that look empty but are read
+    as data (e.g. an empty column between the metadata and the
+    measurements, or lines ending in a separator in a CSV file). A row or
+    column counts as empty when every cell is blank or only spaces. Rows
+    and columns with at least one value are kept.
+
+    Args:
+        df (pd.DataFrame): The table as read from the file.
+
+    Returns:
+        pd.DataFrame: The table without empty rows and columns, with rows
+        numbered 0, 1, 2, ... again.
+    """
+    blank = df.isna() | df.map(lambda x: isinstance(x, str) and x.strip() == "")
+    return df.loc[~blank.all(axis=1), ~blank.all(axis=0)].reset_index(drop=True)
+
+
 def file2df(uploaded_file):
     """
     Read an uploaded .csv, .txt or .xlsx file into a table.
+
+    Completely empty rows and columns are removed (see
+    drop_empty_rows_and_columns).
 
     Args:
         uploaded_file: The uploaded file (has a .name and can be read like
             an open file), or None.
 
     Returns:
-        pd.DataFrame or None: The table as it is in the file; None if no
-        file was given.
+        pd.DataFrame or None: The table; None if no file was given.
 
     Raises:
         ValueError: If the file is not .csv, .txt or .xlsx.
@@ -72,12 +118,13 @@ def file2df(uploaded_file):
         return None
     name = uploaded_file.name.lower()
     if name.endswith((".csv", ".txt")):
-        separator = detect_separator(uploaded_file)
-        return pd.read_csv(uploaded_file, sep=separator)
-    if name.endswith(".xlsx"):
-        return pd.read_excel(uploaded_file)
-    raise ValueError(f"Unsupported file type: {uploaded_file.name}. "
-                     "Use a .csv, .txt or .xlsx file.")
+        df = read_text_table(uploaded_file)
+    elif name.endswith(".xlsx"):
+        df = pd.read_excel(uploaded_file)
+    else:
+        raise ValueError(f"Unsupported file type: {uploaded_file.name}. "
+                         "Use a .csv, .txt or .xlsx file.")
+    return drop_empty_rows_and_columns(df)
 
 
 def german_df_processing(df):
