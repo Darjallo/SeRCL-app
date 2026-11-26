@@ -72,3 +72,72 @@ def test_new_threshold_hides_old_results_until_pretreatment_runs_again(app):
     assert not app.exception
     assert shows_umap_step(app) and not shows_stale_message(app)
     assert app.session_state["pretreated_data"].equals(app.session_state["df_vals"])
+
+
+# Input checks at the column settings (note 11) ----------------------------
+
+START_COLUMN = "start_column_input"
+MAIN_LABEL = "Select the column that shall be used as the main label"
+
+
+def raw_table(n_variables=8):
+    """An uploaded table: Sample, Group, Year, then the measurements v1, v2, ..."""
+    rng = np.random.default_rng(1)
+    df = pd.DataFrame({"Sample": [f"S{i:02d}" for i in range(30)],
+                       "Group": list("ABC") * 10,
+                       "Year": list(range(1990, 2020))})
+    for j in range(n_variables):
+        df[f"v{j + 1}"] = rng.random(30) * (rng.random(30) > 0.3)
+    return df
+
+
+@pytest.fixture
+def uploaded(monkeypatch):
+    """The app right after a file was uploaded, before the column settings."""
+    monkeypatch.chdir(PROJECT)
+    at = AppTest.from_file(str(PROJECT / "main.py"), default_timeout=60)
+    at.session_state["df_raw"] = raw_table()
+    return at.run()
+
+
+def error_texts(at):
+    """All error messages on the page."""
+    return [error.value for error in at.error]
+
+
+def test_missing_main_label_gives_a_message_not_a_crash(uploaded):
+    """Submit without a main label: a message, and the next steps wait."""
+    uploaded.number_input(key=START_COLUMN).set_value(4)
+    submit(uploaded, "confirm_form")
+    assert not uploaded.exception
+    assert any("Choose the main label" in text for text in error_texts(uploaded))
+    assert not uploaded.session_state["step_1_ok"]
+
+    widget(uploaded.selectbox, MAIN_LABEL).set_value("Year")
+    submit(uploaded, "confirm_form")
+    assert not uploaded.exception and not error_texts(uploaded)
+    assert uploaded.session_state["step_1_ok"]
+
+
+def test_text_in_measurements_gives_a_message_not_a_crash(uploaded):
+    """Start column 2 takes the text column "Group" as measurements: a message."""
+    widget(uploaded.selectbox, MAIN_LABEL).set_value("Sample")
+    submit(uploaded, "confirm_form")
+
+    assert not uploaded.exception
+    assert any("'Group' (e.g. 'A')" in text for text in error_texts(uploaded))
+    assert not uploaded.session_state["step_1_ok"]
+
+
+def test_start_column_is_kept_for_the_next_file(uploaded):
+    """A new file keeps the start column (limited to the new file's columns)."""
+    uploaded.number_input(key=START_COLUMN).set_value(4).run()
+
+    uploaded.session_state["df_raw"] = raw_table(n_variables=10)   # more columns
+    uploaded.run()
+    assert uploaded.number_input(key=START_COLUMN).value == 4
+
+    uploaded.session_state["df_raw"] = raw_table(n_variables=0)    # only 3 columns
+    uploaded.run()
+    assert uploaded.number_input(key=START_COLUMN).value == 3
+    assert not uploaded.exception

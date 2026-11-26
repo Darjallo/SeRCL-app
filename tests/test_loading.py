@@ -1,5 +1,6 @@
 """
-Tests for reading uploaded files (src.customtools.file2df).
+Tests for reading uploaded files (src.customtools.file2df) and for the
+check that the measurements are usable numbers (measurement_problems).
 
 Each test builds a tiny file in memory, the way Streamlit hands an uploaded
 file to the app: the file's bytes plus its name.
@@ -7,6 +8,8 @@ file to the app: the file's bytes plus its name.
 
 import io
 
+import numpy as np
+import pandas as pd
 import pytest
 from openpyxl import Workbook
 
@@ -168,3 +171,53 @@ def test_german_characters_in_csv(encoding):
     assert list(df.columns) == ["Probe", "Herkunft", "9,000"]
     assert df.iloc[0, 0] == "Weißwein_1"
     assert df.iloc[0, 1] == "Müllheim"
+
+
+# Input checks (note 11) --------------------------------------------------
+
+@pytest.mark.parametrize("value, decimal_comma, expected", [
+    (1, False, True), (2.5, False, True), (np.float64(0.0), False, True),
+    ("3.5", False, True), ("1,5", True, True),
+    ("1,5", False, False),       # a decimal comma, but the data type is not German
+    ("A", False, False), ("1.234,5", True, False),
+    (True, False, False), (float("inf"), False, False),
+])
+def test_is_number(value, decimal_comma, expected):
+    """Numbers (and text that is a number) count; other text, True/False, infinity do not."""
+    assert ct.is_number(value, decimal_comma) is expected
+
+
+def test_numbers_only_give_no_problems():
+    """A table of numbers, also German "1,5" text, passes the check."""
+    df = pd.DataFrame({"v1": [1.0, 0.0], "v2": [3, 4], "v3": ["1,5", "0,25"]})
+
+    assert ct.measurement_problems(df, decimal_comma=True) == []
+
+
+def test_text_in_measurements_is_reported():
+    """Text (e.g. a label column taken as measurements) names the column and a value."""
+    df = pd.DataFrame({"Group": ["A", "B"], "v1": [1.0, 2.0]})
+
+    problems = ct.measurement_problems(df)
+
+    assert len(problems) == 1
+    assert "'Group' (e.g. 'A')" in problems[0]
+    assert "column number where the measurements start" in problems[0]
+
+
+def test_empty_cells_are_reported_with_the_sample_name():
+    """Empty cells say how many, in which samples and columns."""
+    df = pd.DataFrame({"v1": [1.0, np.nan, 3.0], "v2": [np.nan, np.nan, 1.0]})
+    names = pd.Series(["S1", "S2", "S3"])
+
+    problems = ct.measurement_problems(df, sample_names=names)
+
+    assert len(problems) == 1
+    assert problems[0].startswith("3 measurement value(s) are empty")
+    assert "'S1', 'S2'" in problems[0] and "'S3'" not in problems[0]
+    assert "'v1', 'v2'" in problems[0]
+
+
+def test_long_lists_are_shortened():
+    """Messages list at most 5 items, then "and N more"."""
+    assert ct.listed(range(8)) == "0, 1, 2, 3, 4 and 3 more"

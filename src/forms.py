@@ -36,6 +36,9 @@ def data_upload_form():
 
 
 # 1.2 metadata and labels
+START_COLUMN_KEY = "start_column_input"  # key of the start column widget
+
+
 def data_metadata_labels(df):
     """
     Let the user say where the measurements start and which columns are labels.
@@ -54,8 +57,17 @@ def data_metadata_labels(df):
     """
     cols = list(df.columns)
     st.warning('The table has to contain at least one column with labels or metadata.')
+    # Keep the chosen start column when another file is loaded (note 11).
+    # A file with another number of columns changes max_value, and Streamlit
+    # then makes a new widget that starts at 2 again. So the last choice is
+    # also kept in "measurement_start" and given back to the widget, limited
+    # to the columns of the new file.
+    if START_COLUMN_KEY in st.session_state:
+        st.session_state["measurement_start"] = st.session_state[START_COLUMN_KEY]
+    st.session_state[START_COLUMN_KEY] = min(max(st.session_state["measurement_start"], 2),
+                                             len(cols))
     n = st.number_input('The measurements start from column number ', min_value=2,
-                        max_value=len(cols), value="min", step=1,) - 1
+                        max_value=len(cols), step=1, key=START_COLUMN_KEY) - 1
     metadata = cols[:n]
     st.session_state['full_metadata'] = metadata
     st.write('Columns with labels and/or metadata:')

@@ -64,6 +64,7 @@ DEFAULT_STATES = {
     "df_raw": pd.DataFrame(),  # original data from file
     "main_label": [],
     "labels": [],  # all column names that can be used as labels
+    "measurement_start": 2,  # column number where the measurements start
     "df_vals_no_filter": pd.DataFrame(),  # measurements only
     "df_vals": pd.DataFrame(),  # after filtering
 
@@ -138,6 +139,21 @@ def file_upload(uploaded_file):
         return str(e)
 
 
+def measurement_columns(df_raw, labels, metadata):
+    """
+    The columns of the uploaded table that hold measurements.
+
+    Args:
+        df_raw (pd.DataFrame): The uploaded table.
+        labels (list): Label columns.
+        metadata (list): Other metadata columns.
+
+    Returns:
+        list: All column names that are neither labels nor metadata.
+    """
+    return [c for c in list(df_raw.columns) if c not in labels and c not in metadata]
+
+
 @st.cache_data
 def file_vals_labels(df_raw, data_type, labels, metadata):
     """
@@ -152,7 +168,7 @@ def file_vals_labels(df_raw, data_type, labels, metadata):
     Returns:
         pd.DataFrame: The measurements.
     """
-    cols_vals = [c for c in list(df_raw.columns) if c not in labels and c not in metadata]
+    cols_vals = measurement_columns(df_raw, labels, metadata)
 
     if data_type == 'German':
         df_vals = ct.german_df_processing(df_raw[cols_vals])
@@ -524,18 +540,35 @@ if len(st.session_state['df_raw']) > 0:
         main_label, labels, metadata, submit_button_1_2 = f.data_metadata_labels(st.session_state['df_raw'])
 
     if submit_button_1_2:
-        st.session_state['main_label'] = main_label
-        st.session_state['labels'] = labels
-        st.session_state['metadata_columns'] = list(st.session_state['full_metadata'])
+        # Check the choices and the measurements first, so a mistake gets a
+        # clear message here instead of an error in a later step (note 11)
+        df_raw = st.session_state['df_raw']
+        problems = ct.measurement_problems(
+            df_raw[measurement_columns(df_raw, labels, metadata)],
+            decimal_comma=(data_type == "German"),
+            sample_names=df_raw.iloc[:, 0])
+        if main_label[0] is None:
+            problems.insert(0, "Choose the main label: the column whose values "
+                               "colour the points in the plots.")
 
-        df_vals = file_vals_labels(st.session_state['df_raw'], data_type, labels, metadata)
-        st.session_state['df_vals_no_filter'] = df_vals
-        st.session_state["step_1_ok"] = True
+        if problems:
+            st.session_state["step_1_ok"] = False  # hide the later steps
+            with col_upl_1:
+                for problem in problems:
+                    st.error(problem)
+        else:
+            st.session_state['main_label'] = main_label
+            st.session_state['labels'] = labels
+            st.session_state['metadata_columns'] = list(st.session_state['full_metadata'])
 
-        with col_upl_2:
-            st.subheader(':blue[Selected data for processing:]')
-            st.dataframe(df_vals, key='row_values')
-            st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
+            df_vals = file_vals_labels(df_raw, data_type, labels, metadata)
+            st.session_state['df_vals_no_filter'] = df_vals
+            st.session_state["step_1_ok"] = True
+
+            with col_upl_2:
+                st.subheader(':blue[Selected data for processing:]')
+                st.dataframe(df_vals, key='row_values')
+                st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
 
 
 if st.session_state["step_1_ok"]:

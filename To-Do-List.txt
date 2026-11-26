@@ -87,6 +87,17 @@ checked against the current code on the test data.
   when this happens, and otherwise says how many variables SpImp removes
   (weight 0). The underlying question - SpImp needs zeros, real spectra
   rarely have them - remains part of point 1 and notes 1 and 4.
+- Note 11, input checks (all three verified, then fixed):
+  - Submit without a main label crashed at the UMAP plot (KeyError:
+    None). Now: a message, and the next steps wait.
+  - Text in a measurement column (e.g. start column too early) or an
+    empty cell crashed later ("could not convert string to float",
+    "Input contains NaN"). Now: a message naming the columns, an
+    example value, or the samples with empty cells
+    (customtools.measurement_problems).
+  - The start column went back to 2 when a file with another number
+    of columns was loaded. Now it is kept (limited to the new file).
+  Tests: tests/test_loading.py and tests/test_app.py.
 
 2b. Still open
 
@@ -153,14 +164,6 @@ HDBSCAN and cluster quality
   density-based score (DBCV) may fit better. Optionally show the
   agreement with known labels (e.g. adjusted Rand index).
 
-Input checks (note 11)
-- If no main label is selected and Submit is pressed, the app fails
-  later (None is used as a column name).
-- No check that the measurement columns are numeric and complete; a
-  wrong start column or a missing value fails later with an unclear
-  error.
-- The start column resets to 2 every time a file is loaded.
-
 Results table, legends and colours
 - Note 15: the results table had no sample ID or labels. DONE with 3.8:
   the table now starts with all metadata columns.
@@ -184,8 +187,8 @@ Bugs
     row of blanks (NaN); the noise filter then failed with "Input
     contains NaN". Fixed: rows and columns that are completely empty (or
     contain only spaces) are removed when a file is read, for .xlsx,
-    .csv and .txt. Still open: rows with only SOME missing values need a
-    clear message (see note 11).
+    .csv and .txt. Rows with only SOME missing values now get a clear
+    message (note 11, done).
 3.2 German characters (ä, ö, ü, ß).                                [DONE]
     .xlsx and "CSV UTF-8" files already worked. CSV files saved with
     Excel's default German format "CSV (Trennzeichen-getrennt)"

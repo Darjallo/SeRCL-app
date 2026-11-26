@@ -127,6 +127,94 @@ def file2df(uploaded_file):
     return drop_empty_rows_and_columns(df)
 
 
+# How many column names or samples a message lists before "and N more"
+MAX_LISTED = 5
+
+
+def is_number(value, decimal_comma=False):
+    """
+    Check that one cell of a measurement column holds a usable number.
+
+    Args:
+        value: The cell, as read from the file (a number or text).
+        decimal_comma (bool): True for German-style numbers: text such as
+            "1,5" then counts as the number 1.5.
+
+    Returns:
+        bool: True for a finite number, or text that is one. False for
+        other text, True/False values, infinity and empty cells.
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return False
+    if isinstance(value, str):
+        text = value.replace(",", ".") if decimal_comma else value
+        try:
+            value = float(text)
+        except ValueError:
+            return False
+    if not isinstance(value, (int, float, np.number)):
+        return False
+    return bool(np.isfinite(value))
+
+
+def listed(items):
+    """Join items for a message, e.g. "a, b, c and 4 more"."""
+    items = [str(item) for item in items]
+    text = ", ".join(items[:MAX_LISTED])
+    if len(items) > MAX_LISTED:
+        text += f" and {len(items) - MAX_LISTED} more"
+    return text
+
+
+def measurement_problems(df, decimal_comma=False, sample_names=None):
+    """
+    Find cells in the measurement columns that are not usable numbers.
+
+    Every measurement must be a number (note 11). Text, such as sample names
+    or group letters, usually means that the measurements were said to
+    start in the wrong column. Empty cells are missing values, which UMAP
+    cannot use. Completely empty rows and columns were already removed when
+    the file was read.
+
+    Args:
+        df (pd.DataFrame): The measurement columns, as read from the file.
+        decimal_comma (bool): True for German-style numbers ("1,5").
+        sample_names (pd.Series): Optional name of each sample (same order
+            as the rows of df), used to say where empty cells are.
+
+    Returns:
+        list[str]: One message per kind of problem; empty if every cell is
+        a number.
+    """
+    problems = []
+    empty = df.isna()
+
+    text_columns = []
+    for column in df.columns:
+        filled = df[column][~empty[column]]
+        not_numbers = filled[~filled.map(lambda value: is_number(value, decimal_comma))]
+        if len(not_numbers) > 0:
+            text_columns.append(f"'{column}' (e.g. '{not_numbers.iloc[0]}')")
+    if text_columns:
+        hint = ("Check the column number where the measurements start, and the "
+                "data type (German = decimal comma).")
+        problems.append(f"{len(text_columns)} measurement column(s) contain values "
+                        f"that are not numbers: {listed(text_columns)}. {hint}")
+
+    if empty.any(axis=None):
+        rows = np.flatnonzero(empty.any(axis=1))
+        if sample_names is not None:
+            names = [f"'{sample_names.iloc[row]}'" for row in rows]
+        else:
+            names = [f"row {row}" for row in rows]
+        columns = [f"'{column}'" for column in df.columns[empty.any(axis=0)]]
+        problems.append(
+            f"{int(empty.to_numpy().sum())} measurement value(s) are empty, in "
+            f"sample(s) {listed(names)} (column(s) {listed(columns)}). Fill them "
+            "in, e.g. with 0 where there is no signal, or remove these samples.")
+    return problems
+
+
 def german_df_processing(df):
     """
     Convert numbers written with a decimal comma ("1,5") to numbers (1.5).

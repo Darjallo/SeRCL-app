@@ -111,6 +111,10 @@ Arrange your data as **one table with one row per sample**:
   both work, including ä, ö, ü and ß.
 - **Completely empty rows and columns** (e.g. a blank column between the
   metadata and the measurements) are ignored.
+- **Every measurement must be a number.** Empty cells, or text in a
+  measurement column, give a message that names the samples or columns
+  to fix (often the start column of the measurements is wrong). Fill empty
+  cells in, e.g. with 0 where there is no signal.
 - **Decimal commas** (e.g. `1,53`, as in German Excel exports): select
   **German** when uploading.
 - **Negative values** are set to 0.
@@ -131,7 +135,9 @@ the settings of a step.
    rows of your table are shown on the right.
 2. **Columns.** Enter *The measurements start from column number*, pick the
    column with the **main label** (e.g. group), optionally more label
-   columns, and press Submit.
+   columns, and press Submit. The start column is kept when you load the
+   next file. If the main label is missing or a measurement is not a
+   number, a message says what to fix before you can go on.
 3. **Noise filter (optional).** *% of feature value considered as noise*:
    in each variable, values below this percentage of that variable's maximum
    are set to 0. Leave it at 0 to keep all values.
