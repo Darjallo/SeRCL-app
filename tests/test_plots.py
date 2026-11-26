@@ -1,0 +1,74 @@
+"""Tests for the figures (src.visual)."""
+
+import numpy as np
+
+import src.visual as v
+
+GROUPS = ["B", "A", "C", "A", "B", "C"]
+CATEGORIES = np.array([1, 0, -1, 0, 1, 2])
+
+
+def legend_names(fig, legend):
+    """Names listed in one legend of a figure, in order."""
+    return [trace.name for trace in fig.data
+            if trace.showlegend and (trace.legend or "legend") == legend]
+
+
+def final_plot(groups=GROUPS, categories=CATEGORIES, custom_colours=None):
+    """Draw the final plot for a small made-up result."""
+    return v.clustering_visual(
+        x=np.arange(len(groups)), y=np.arange(len(groups)),
+        groups=groups, categories=categories,
+        hover_texts=[f"S{i}" for i in range(len(groups))],
+        custom_colours=custom_colours,
+        umap_info={"Num of neighbours": 5, "Seed": 42},
+        hdbscan_info={"Min cluster size": 2},
+    )
+
+
+def test_group_colours_do_not_depend_on_input_order():
+    """The same groups always get the same colours, whatever order the samples are in."""
+    first = v.group_colours(v.sorted_unique(["B", "A", "C"]))
+    second = v.group_colours(v.sorted_unique(["C", "C", "A", "B"]))
+
+    assert first == second
+    assert list(first) == ["A", "B", "C"]
+
+
+def test_numbers_sort_as_numbers():
+    """Numeric groups are ordered 2, 10 (not "10", "2" as text would be)."""
+    assert v.sorted_unique([10, 2, 2]) == [2, 10]
+
+
+def test_custom_colour_replaces_default():
+    """A colour typed in by the user is used for that group only."""
+    colours = v.group_colours(["A", "B"], custom_colours={"B": "red"})
+
+    assert colours["B"] == "#ff0000"
+    assert colours["A"] != "#ff0000"
+
+
+def test_final_plot_legends_are_ordered_and_match_the_table():
+    """
+    Legends are in a fixed order, and cluster names use the same numbers
+    as the "category" column of the results table (-1 = noise).
+    """
+    fig = final_plot()
+
+    assert legend_names(fig, "legend") == ["class 0", "class 1", "class 2", "noise"]
+    assert legend_names(fig, "legend2") == ["A", "B", "C"]
+
+
+def test_final_plot_shows_the_settings_below_the_plot():
+    """The UMAP and HDBSCAN settings, including the seed, are printed on the plot."""
+    texts = " ".join(annotation.text for annotation in final_plot().layout.annotations)
+
+    assert "Seed = 42" in texts
+    assert "Min cluster size = 2" in texts
+
+
+def test_umap_plot_lists_groups_in_fixed_order():
+    """The UMAP plot's legend lists the groups in the same fixed order."""
+    fig = v.dim_red_visual(np.arange(6), np.arange(6), GROUPS)
+
+    assert legend_names(fig, "legend") == ["A", "B", "C"]

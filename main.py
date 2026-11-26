@@ -193,8 +193,60 @@ def run_umap_and_plot(df_norm):
                              st.session_state["umap_metric"],
                              st.session_state["umap_seed"])
     st.session_state["df_dimred"] = embedding
-    fig = v.dim_red_visual(embedding[:, 0], embedding[:, 1], 'Labels', 'UMAP')
+    fig = v.dim_red_visual(embedding[:, 0], embedding[:, 1], current_groups(),
+                           st.session_state["custom_group_colors"])
     st.plotly_chart(fig)
+
+
+def current_groups():
+    """
+    The group of each sample, used to colour the plots.
+
+    Taken from the label column chosen under "Choose a label for your data",
+    or from the main label if none is chosen.
+
+    Returns:
+        list: One group per sample.
+    """
+    main_label = st.session_state["main_label"]
+    if isinstance(main_label, list):
+        main_label = main_label[0]
+    column = st.session_state["cluster_label"] or main_label
+    return st.session_state["df_raw"][column].tolist()
+
+
+def hover_texts():
+    """
+    The text shown when the mouse is over each sample in the final plot.
+
+    Returns:
+        list: Values of the chosen hover column, or "Point 0", "Point 1", ...
+    """
+    column = st.session_state["hover_label"]
+    if column == '':
+        return [f"Point {i}" for i in range(len(st.session_state["df_raw"]))]
+    return st.session_state["df_raw"][column].tolist()
+
+
+def umap_info():
+    """The UMAP settings to print below the final plot, {name: value}."""
+    return {
+        "Num of neighbours": st.session_state["umap_neigh"],
+        "Distance": st.session_state["umap_min_dist"],
+        "Metric": st.session_state["umap_metric"],
+        "Seed": st.session_state["umap_seed"],
+    }
+
+
+def hdbscan_info():
+    """The HDBSCAN settings to print below the final plot, {name: value}."""
+    return {
+        "Min cluster size": st.session_state["hdbscan_min_cluster_size"],
+        "Min N of samples in a cluster": st.session_state["hdbscan_min_samples"],
+        "Epsilon": st.session_state["hdbscan_cluster_selection_epsilon"],
+        "Method": st.session_state["hdbscan_cluster_selection_method"],
+        "Single cluster": st.session_state["hdbscan_allow_single_cluster"],
+    }
 
 
 def cluster_and_store(values):
@@ -405,7 +457,7 @@ if clusters_are_current:
         # if user wants change colors:
         with st.expander(label="Customise colours of the data", expanded=False):
             st.write("define colours here")
-            _, unique_groups = v.get_groups(st.session_state["cluster_label"])
+            unique_groups = v.sorted_unique(current_groups())
             col_drop1, col_drop2 = st.columns([1,2])
             with col_drop1:
                 selected_group_name = st.selectbox("Search for a label:", options=unique_groups)
@@ -427,8 +479,15 @@ if clusters_are_current:
             
             
         vals = st.session_state["df_dimred"]
-       # st.write(st.session_state["cluster_label"])
-        fig_hdbscan = v.clustering_visual(vals[:,0], vals[:,1], "HDBSCAN", st.session_state["cluster_label"])
+        fig_hdbscan = v.clustering_visual(
+            vals[:, 0], vals[:, 1],
+            groups=current_groups(),
+            categories=st.session_state["class_categories"],
+            hover_texts=hover_texts(),
+            custom_colours=st.session_state["custom_group_colors"],
+            umap_info=umap_info(),
+            hdbscan_info=hdbscan_info(),
+        )
     st.plotly_chart(fig_hdbscan, use_container_width=True)
 # in the very end clustering of hdbscan + umap
     

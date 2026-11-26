@@ -1,9 +1,9 @@
 """
-Guard the separation between calculations and the app's user interface.
+Guard the separation between calculations/figures and the app's user interface.
 
-The calculation module must not use Streamlit, so it stays testable and
-reusable outside the app (e.g. in a notebook). This test fails if someone
-adds a Streamlit import there again.
+The calculation and figure modules must not use Streamlit, so they stay
+testable and reusable outside the app (e.g. in a notebook). This test fails
+if someone adds a Streamlit import there again.
 """
 
 import ast
@@ -35,7 +35,7 @@ def imported_modules(path):
     return names
 
 
-@pytest.mark.parametrize("file_name", ["customtools.py"])
-def test_calculation_module_does_not_import_streamlit(file_name):
-    """src/customtools.py does calculations only, without Streamlit."""
+@pytest.mark.parametrize("file_name", ["customtools.py", "visual.py"])
+def test_module_does_not_import_streamlit(file_name):
+    """Calculations (customtools.py) and figures (visual.py) work without Streamlit."""
     assert "streamlit" not in imported_modules(SRC_DIR / file_name)
