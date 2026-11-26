@@ -52,7 +52,7 @@ def load_measurements(path, german=False):
     values = df_raw.iloc[:, N_METADATA_COLUMNS:]
     if german:
         values = ct.german_df_processing(values)
-    return ct.treshold(values)
+    return ct.set_negatives_to_zero(values)
 
 
 def run_umap(scaled):
@@ -93,9 +93,9 @@ def run_pipeline():
         reference file names (e.g. "spimp" -> reference/spimp.csv).
     """
     measurements = load_measurements(EXAMPLE_FILE)
-    filtered_0pct = ct.feature_tr(measurements, 0)
-    filtered = ct.feature_tr(measurements, NOISE_PERCENT)
-    spimp = ct.splmp(filtered)
+    filtered_0pct = ct.noise_filter(measurements, 0)
+    filtered = ct.noise_filter(measurements, NOISE_PERCENT)
+    spimp = ct.spimp(filtered)
     scaled = ct.normal(spimp, "StandardScaler")
     embedding = run_umap(scaled)
     return {

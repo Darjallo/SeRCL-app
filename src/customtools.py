@@ -91,17 +91,17 @@ def german_df_processing(df):
     return df_transformed
 
 
-def treshold(df):
+def set_negatives_to_zero(df):
     
     # threshold above 0
     df = df.map(lambda x: 0 if (isinstance(x, (int, float)) and x < 0) else x)
 
     return df
  
-def feature_tr(df, t):
+def noise_filter(df, t):
     """
     normalize row-wise, the sum along the row is 1
-    apply treshold column-wise
+    apply the noise threshold column-wise
     normalize the data again row-wise
    
     """
@@ -119,10 +119,10 @@ def feature_tr(df, t):
     return pd.DataFrame(processed_vals, columns=df_copy.columns)
 
 
-def splmp(df):
+def spimp(df):
     """
-    input: data above treshold
-    applies splm formula
+    input: data after the noise filter
+    applies the SpImp formula
     returns dataframe
     """
     

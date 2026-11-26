@@ -333,7 +333,7 @@ def clustering_visual(x, y, groups, categories, hover_texts,
     return fig
 
 
-def splmp_plot(df, df_norm, number):
+def spimp_plot(df, df_norm, number):
     """
     plot sample before and after processing
     """
@@ -367,7 +367,7 @@ def splmp_plot(df, df_norm, number):
 
     fig.update_layout(
         height=400, width=800,
-        title_text="SPIMP data processing",
+        title_text="SpImp data processing",
         showlegend=False,
         margin=dict(t=50, b=30, l=30, r=30)
     )
