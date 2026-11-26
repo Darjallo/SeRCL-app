@@ -1,49 +1,280 @@
-# SeRCL
-## A Flexible and Robust Pipeline for NMR Chemometric Feature Selection, Dimension Reduction, and Clustering
-### Se-lection
-### R-eduction
-### CL-ustering
+# SeRCl
 
-An interactive, web-based pipeline for high-dimensional spectral data exploration, pretreatment, dimension reduction, and unsupervised clustering.
+## A flexible and robust pipeline for NMR chemometric feature selection, dimension reduction and clustering
 
----
+**Se**lection · **R**eduction · **Cl**ustering
 
-## 🚀 Key Steps of the Pipeline
+SeRCl is an interactive web app for exploring high-dimensional spectral data,
+such as binned ¹H-NMR spectra, **without writing any code**. You upload a
+table, choose a few settings, and get an interactive map of your samples in
+which similar samples lie close together and groups are found automatically.
 
-* **Flexible Data Ingestion:** Supports `.csv`, `.txt`, and `.xlsx` files. Dynamically handles regional formatting variations, including European/German decimal comma representations.
-* **Metadata Splitting:** Slices raw matrices to decouple experimental metadata (sample IDs, groups, hover labels) from high-dimensional numeric measurement channels.
-* **Dynamic Noise Filtering:** Column-wise feature selection based on maximum signal percentage thresholds to exclude flat baselines and instrument noise.
-* **Advanced Pretreatment (SpImp):** Implements **Spectral Importance Partitioning and Imputation (SpImp)**, a vectorized row-wise and column-wise normalization algorithm designed to amplify rare yet distinguishing sample markers.
-* **Interactive Dimensionality Reduction:** Utilizes Uniform Manifold Approximation and Projection (**UMAP**) with dynamic control over hyperparameters (neighbors, minimum distance, and target component dimensions).
-* **Unsupervised Class Mapping:** Integrates Hierarchical Density-Based Spatial Clustering of Applications with Noise (**HDBSCAN**) to assign sample categories and evaluate structural probability densities without forcing data points into arbitrary cluster totals.
-* **Publication-Ready Figures:** Compare raw vs. processed spectra using native side-by-side diagnostic charts. Customize scatter plots with responsive categorical hexadecimal colors and download high-resolution vector visuals as **SVG** files.
+- **Unsupervised:** no metadata or known classes are needed to find groups.
+- **Few assumptions:** no normal distribution is assumed, and it is robust to outliers.
+- **Complementary to PCA-based tools:** useful for non-targeted authentication
+  and for finding atypical samples.
+
+Developed at the German Federal Institute for Risk Assessment (BfR).
 
 ---
 
-## 📂 Repository Structure
+## Contents
 
-```text
-├── main.py             # App entry point, orchestrates execution flow & session state
-├── BfR_Logo.png        # Institutional or project branding image
-├── requirements.txt    # Python packages required for deployment
-└── src/
-    ├── customtools.py  # Math & ML processing core (SpImp, UMAP execution, HDBSCAN)
-    ├── forms.py        # Isolated, high-performance Streamlit form widgets
-    └── visual.py       # Vector figure generators & plotting utilities (Plotly)
+1. [Use it online](#1-use-it-online)
+2. [Install it on your own computer](#2-install-it-on-your-own-computer)
+3. [Prepare your data file](#3-prepare-your-data-file)
+4. [Use the app step by step](#4-use-the-app-step-by-step)
+5. [Method](#5-method)
+6. [Reproducibility](#6-reproducibility)
+7. [Known limitations](#7-known-limitations)
+8. [For developers](#8-for-developers)
+9. [How to cite](#9-how-to-cite)
+10. [Licence](#10-licence)
+
+---
+
+## 1. Use it online
+
+The SeRCl pipeline is available as a web app at
+**https://sircl-analytics.streamlit.app/**. Nothing needs to be installed.
+
+Your data is processed on Streamlit's servers. For confidential data, install
+the app on your own computer instead (next section).
+
+---
+
+## 2. Install it on your own computer
+
+This takes about 15 minutes the first time. You need an internet connection
+for the installation, but not for using the app afterwards.
+
+### First time only
+
+1. **Install Anaconda**, a free Python distribution, from
+   <https://www.anaconda.com/download> (default settings are fine).
+2. **Download SeRCl:** on the GitHub page of this project, click the green
+   **Code** button, then **Download ZIP**, and unzip it, e.g. to
+   `Documents\SeRCl`.
+3. **Open "Anaconda Prompt"** (Windows: Start menu; macOS/Linux: open a Terminal).
+4. **Go to the SeRCl folder.** Type `cd`, a space, and the folder path in
+   quotes, then press Enter:
+
+   ```
+   cd "C:\Users\<your name>\Documents\SeRCl"
+   ```
+
+5. **Create a separate Python environment for SeRCl** (Python 3.12) and
+   switch to it:
+
+   ```
+   conda create -n sercl python=3.12 -y
+   conda activate sercl
+   ```
+
+6. **Install the packages SeRCl needs** (this downloads several hundred MB):
+
+   ```
+   python -m pip install -r requirements.txt
+   ```
+
+### Every time you want to use it
+
+1. Open **Anaconda Prompt**.
+2. Run these three lines (with your own folder path):
+
+   ```
+   conda activate sercl
+   cd "C:\Users\<your name>\Documents\SeRCl"
+   streamlit run main.py
+   ```
+
+3. Your web browser opens the app at <http://localhost:8501>. If it does not,
+   open that address yourself.
+4. To stop the app, close the browser tab and press **Ctrl + C** in Anaconda Prompt.
+
+---
+
+## 3. Prepare your data file
+
+Arrange your data as **one table with one row per sample**:
+
+| Sample | Group  | Batch | 9.000 | 8.856 | 8.712 | … |
+|--------|--------|-------|-------|-------|-------|---|
+| A01    | Merlot | B1    | 0.12  | 0.00  | 1.53  | … |
+| A02    | Merlot | B2    | 0.10  | 0.02  | 1.47  | … |
+
+- **First the metadata columns** (sample ID, group, origin, …), at least one.
+- **Then the measurement columns**, one per variable (e.g. NMR bin).
+- **File types:** `.xlsx`, `.csv` or `.txt`. In `.csv` and `.txt` files the
+  columns may be separated by tabs, semicolons or commas; SeRCl detects which.
+- **Decimal commas** (e.g. `1,53`, as in German Excel exports): select
+  **German** when uploading.
+- **Negative values** are set to 0.
+
+An example file with 77 synthetic spectra is included:
+[`tests/data/example_spectra.txt`](tests/data/example_spectra.txt)
+(measurements start in column 4).
+
+---
+
+## 4. Use the app step by step
+
+Each step appears when the previous one is done. Press **Submit** to apply
+the settings of a step.
+
+1. **Upload and configure your data.** Choose *American* (decimal point) or
+   *German* (decimal comma), choose your file, and press Submit. The first
+   rows of your table are shown on the right.
+2. **Columns.** Enter *The measurements start from column number*, pick the
+   column with the **main label** (e.g. group), optionally more label
+   columns, and press Submit.
+3. **Noise filter (optional).** *% of feature value considered as noise*:
+   in each variable, values below this percentage of that variable's maximum
+   are set to 0. Leave it at 0 to keep all values.
+4. **Pretreatment.** Choose **SpImp** (recommended) or None. The plot shows
+   one sample before and after SpImp; use the slider to look at other samples.
+5. **UMAP** (map of the samples). The settings have help texts (ⓘ):
+   - *Number of neighbors*: small values show local detail, large values the
+     overall structure (at least 2).
+   - *Distance*: how tightly points may be packed together.
+   - *Number of components*: at least 2; the plots show the first two.
+   - *Metric*: how distances between samples are measured (default: euclidean).
+   - *Random seed*: see [Reproducibility](#6-reproducibility).
+6. **HDBSCAN** (finding groups). Set the minimum cluster size and the other
+   settings, and press Submit.
+7. **Results.**
+   - The final plot: **colour** = your label, **marker shape** = the cluster
+     found by HDBSCAN (*noise* = samples that fit no cluster; they have a
+     black border). The settings used, including the seed, are printed
+     below the plot.
+   - *Choose a label for your data* / *Choose a label on hovering*: change
+     the colours, or the text shown when the mouse is over a point.
+   - *Customise colours of the data*: give a group its own colour, as a hex
+     code (`#1F77B4`) or a name (`red`).
+   - *Do you wish to display the data after processing and download it?*:
+     the table of UMAP coordinates, cluster number (`category`, same numbers
+     as in the plot legend) and probability. Download it with the icon at the
+     top right of the table.
+   - *Define parameters of the svg image*: export the final plot as an SVG
+     vector graphic for publications.
+
+If you change the UMAP settings after clustering, the final plot is hidden
+until you press Submit under HDBSCAN again, so plot and clusters always match.
+
+---
+
+## 5. Method
+
+```
+data file → negatives set to 0 → noise filter (optional) → SpImp → StandardScaler → UMAP → HDBSCAN
 ```
 
-## 📊 Methodology
+**Noise filter.** Each sample is normalised to a total of 1. In each variable,
+values below *t* % of that variable's maximum are set to 0, and each sample
+is normalised to 1 again. With *t* = 0 nothing is removed.
 
-The core data transformation layer implements the **SpImp** (Species Importance) filtering:
+**SpImp (Species Importance).** Each value is divided by the total of its
+sample and weighted by how rare the variable is across samples:
 
 $$\text{SpImp}_{ij} = \left( \frac{x_{ij}}{\text{SF}_i} \right) \times \log_{10}\left(\frac{N + 1}{nt_j + 1}\right)$$
 
-**Where:**
-* $x_{ij}$ = Signal intensity of sample $i$ at variable $j$.
-* $\text{SF}_i$ = Row-wise sum of all measurement values within sample $i$.
-* $N$ = Total sample size in the experimental dataset.
-* $nt_j$ = Column-wise total count of samples exhibiting non-zero detection at variable $j$.
+where
 
-## 🌐 Web application
+- $x_{ij}$ = intensity of sample $i$ at variable $j$,
+- $\text{SF}_i$ = sum of all values of sample $i$,
+- $N$ = number of samples,
+- $nt_j$ = number of samples with a value > 0 at variable $j$.
 
-Data processing with the SIRCL pipeline is available at https://sircl-analytics.streamlit.app/
+A variable present in every sample gets weight $\log_{10}(1) = 0$.
+
+**StandardScaler.** Before UMAP, every variable is scaled to mean 0 and
+standard deviation 1.
+
+**UMAP** (Uniform Manifold Approximation and Projection,
+[umap-learn](https://umap-learn.readthedocs.io)) places the samples on a map
+so that samples with similar spectra lie close together.
+
+**HDBSCAN** (Hierarchical Density-Based Spatial Clustering of Applications
+with Noise, [scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html))
+finds groups of closely packed samples on the UMAP map, without being told
+how many groups to expect, and marks samples that fit no group as noise.
+
+---
+
+## 6. Reproducibility
+
+- **Random seed.** UMAP starts from random positions. Each time the app is
+  opened it picks a random seed (shown in the UMAP settings and below the
+  final plot). The same data, settings and seed always give the same plot:
+  write the seed down, or type a previous one to reproduce a figure.
+- **Package versions.** `requirements.txt` fixes the exact version of every
+  package. Different versions or operating systems can still give slightly
+  different UMAP maps for the same seed.
+
+---
+
+## 7. Known limitations
+
+- UMAP needs **at least 4 samples**.
+- **SVG export** can hang on some Windows computers (a known problem of the
+  export package kaleido 0.2.1).
+
+More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
+
+---
+
+## 8. For developers
+
+### Project structure
+
+```text
+├── main.py                 # The Streamlit app: page layout and the steps
+├── src/
+│   ├── customtools.py      # Calculations: file reading, noise filter, SpImp, UMAP, HDBSCAN
+│   ├── forms.py            # The input forms of each step
+│   └── visual.py           # The Plotly figures
+├── tests/                  # Automated tests (see below)
+├── requirements.txt        # Packages the app needs (exact versions)
+├── requirements-dev.txt    # Plus tools for development (pytest)
+├── CITATION.cff            # How to cite SeRCl
+└── To-Do-List.txt          # Open points
+```
+
+`customtools.py` and `visual.py` do not use Streamlit, so their functions
+can also be used in a script or notebook.
+
+### Running the tests
+
+```
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+- `test_formulas.py` checks the formulas on small examples worked out by hand.
+- `test_reference_results.py` checks that results have not changed: it runs
+  every step on the example file and compares with saved reference results
+  in `tests/data/reference/`. Only regenerate these
+  (`python -m tests.make_reference_data --overwrite`) when a change in
+  results is intended and understood.
+
+---
+
+## 9. How to cite
+
+A manuscript is in preparation:
+
+> Nozella A.\*, Savvateeva D.\*, Riedl J., Vergara F., Davis A.J.
+> *SeRCl, a flexible and robust pipeline for NMR chemometric feature
+> selection, dimension reduction and clustering.* (in preparation)
+>
+> \* These two authors contributed equally.
+
+Until it is published, please cite this software. On GitHub, the
+**Cite this repository** button (from [`CITATION.cff`](CITATION.cff)) gives
+ready-made APA and BibTeX entries.
+
+---
+
+## 10. Licence
+
+MIT, see [`LICENSE`](LICENSE).
