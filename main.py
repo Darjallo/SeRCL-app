@@ -645,14 +645,18 @@ if st.session_state["step_1_ok"]:
                     st.subheader(':blue[Data after no processing:]')
                 st.dataframe(st.session_state["df_norm"])
 
-                # Visualization
                 if dataprep1 == "SpImp":
                     show_spimp_weight_check(st.session_state['df_vals'])
-                    fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
-                    st.plotly_chart(fig_spimp, theme=None,
-                                    config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
                 else:
                     st.warning("⚠ Are you sure you want no processing at this step?")
+
+    # One sample before and after SpImp: two panels side by side, so the plot
+    # uses the full page width (a wide rectangle), below the form and table
+    if (pretreatment_is_current and dataprep1 == "SpImp"
+            and len(st.session_state["df_norm"]) > 0):
+        fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
+        st.plotly_chart(fig_spimp, use_container_width=True, theme=None,
+                        config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
 
 
 fig_umap = None  # the UMAP plot once it is drawn, for the image download

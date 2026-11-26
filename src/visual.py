@@ -451,6 +451,8 @@ def spimp_plot(df, df_norm, number):
     fig.update_xaxes(title_text=' ', row=1, col=2)
     fig.update_yaxes(title_text=' ', row=1, col=2)
 
+    # A wide rectangle: two panels side by side. (In the app the plot is as
+    # wide as the page; the width of 800 px applies when used elsewhere.)
     fig.update_layout(
         height=400, width=800,
         title_text="SpImp data processing",
