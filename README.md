@@ -167,7 +167,11 @@ the settings of a step.
      can then zoom freely (drag a box; double-click to go back).
    - Every group gets its own colour: up to 10 groups the usual 10
      colours, up to 34 a larger palette, and above 34 colours taken
-     evenly from a colour scale.
+     evenly from a colour scale. Up to 40 clusters each get their own
+     marker shape (20 filled shapes, then the same as outlines).
+   - Long legends get a smaller font (from 13 entries on). If a legend is
+     still too long for the plot in the app, it can be scrolled; the saved
+     images show all entries.
    - *Colour as gradient*: offered when the label is a number column
      (e.g. year). The points are coloured along one colour scale with a
      colour bar, instead of one colour per value. Custom colours do not
@@ -175,7 +179,8 @@ the settings of a step.
    - *Choose a label for your data* / *Choose a label on hovering*: change
      the colours, or the text shown when the mouse is over a point.
    - *Customise colours of the data*: give a group its own colour, as a hex
-     code (`#1F77B4`) or a name (`red`).
+     code (`#1F77B4`) or a name (`red`). The colours you set are listed
+     there; *Reset all colours* goes back to the default colours.
    - *Do you wish to display the data after processing and download it?*:
      the results table, one row per sample: all metadata columns, then
      `HDBSCAN cluster` (same number as in the plot legend; -1 = noise) and

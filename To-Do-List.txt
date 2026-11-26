@@ -103,6 +103,18 @@ checked against the current code on the test data.
   neighbour used to estimate density. Now: "Select min. samples
   (neighbours needed for a dense region)" with a help text, and "Min
   samples (density)" under the final plot.
+- Note 15: the results table had no sample ID or labels. Done with 3.8:
+  the table now starts with all metadata columns.
+- Note 12, legends and colours: colours done with 3.5. Marker shapes:
+  20 clearly different filled shapes, then the same 20 as outlines, so
+  up to 40 clusters never share a shape (was 10; "hexagon2" looked like
+  "hexagon" and was dropped). Long legends: font 24 up to 12 entries,
+  18 up to 20, 14 up to 30, then 12, and the legend symbols shrink with
+  it. Tested with 45 groups: the saved 1500 x 1500 px image shows all
+  45; in the app the legend scrolls.
+- Note 13: "Reset all colours" button in "Customise colours of the
+  data", and the colours set are listed there. Changing a colour still
+  re-runs the page (no form), but UMAP is not recomputed.
 
 2b. Still open
 
@@ -162,18 +174,6 @@ HDBSCAN and cluster quality
   NB: the silhouette score favours round clusters; for HDBSCAN a
   density-based score (DBCV) may fit better. Optionally show the
   agreement with known labels (e.g. adjusted Rand index).
-
-Results table, legends and colours
-- Note 15: the results table had no sample ID or labels. DONE with 3.8:
-  the table now starts with all metadata columns.
-- Note 12: more than 10 clusters -> marker shapes repeat. More than 10
-  groups -> from the 11th group on, all groups get the same colour
-  (verified: the tab10 palette has 10 colours). Many groups -> long
-  legends (font size 24) may not fit; test with e.g. 30 groups.
-  Colours: DONE with 3.5. Marker shapes and long legends: still open.
-- Note 13: custom colours cannot be reset (also a TODO in main.py); the
-  colour selector is outside a form, so each change re-runs the page
-  (UMAP itself is no longer recomputed).
 
 
 3. New requests (26 Nov 2026)

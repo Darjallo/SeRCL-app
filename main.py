@@ -58,6 +58,9 @@ SPIMP_IMAGE_FILE = "SeRCl_SpImp_plot"
 UMAP_IMAGE_FILE = "SeRCl_UMAP_plot"
 FINAL_IMAGE_FILE = "SeRCl_final_plot"
 
+# Start of the keys of the custom colour text boxes (one per group)
+CUSTOM_COLOUR_KEY = "custom_colour_"
+
 
 # Initialize session state variables
 DEFAULT_STATES = {
@@ -451,6 +454,20 @@ def clusters_match_data():
     return np.array_equal(clustered, current, equal_nan=True)
 
 
+def reset_custom_colours():
+    """
+    Forget all colours typed in by the user (note 13).
+
+    Runs when "Reset all colours" is pressed, before the page is drawn
+    again, so it can also empty the colour text box (otherwise the colour
+    still in it would be stored again at once).
+    """
+    st.session_state["custom_group_colors"] = {}
+    for key in list(st.session_state.keys()):
+        if str(key).startswith(CUSTOM_COLOUR_KEY):
+            st.session_state[key] = ""
+
+
 def pretreatment_matches_data():
     """
     Check that the stored pretreatment result belongs to the data shown now.
@@ -726,7 +743,8 @@ if clusters_are_current:
             with col_drop1:
                 selected_group_name = st.selectbox("Search for a label:", options=unique_groups)
             with col_drop2:
-                custom_color = st.text_input(f"Custom Color for :rainbow[{selected_group_name}]", value="",
+                custom_color = st.text_input(f"Custom Color for :rainbow[{selected_group_name}]",
+                                             key=f"{CUSTOM_COLOUR_KEY}{selected_group_name}",
                                              help="A hex code such as #1F77B4, or a colour name such as red")
             # Only store colours the plot can draw; anything else would crash it
             custom_color = custom_color.strip()
@@ -736,7 +754,14 @@ if clusters_are_current:
                 else:
                     st.error(f"'{custom_color}' is not a colour. Use a hex code "
                              "such as #1F77B4 or a colour name such as red.")
-            # TODO: add a button to reset the custom colours
+            # Which colours are set, and a way back to the default colours (note 13)
+            if st.session_state["custom_group_colors"]:
+                st.caption("Custom colours: " + ", ".join(
+                    f"{group} = {colour}"
+                    for group, colour in st.session_state["custom_group_colors"].items()))
+            st.button("Reset all colours", on_click=reset_custom_colours,
+                      disabled=not st.session_state["custom_group_colors"],
+                      help="Forget the custom colours and use the default colours again.")
 
         # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
         vals = st.session_state["df_dimred"]

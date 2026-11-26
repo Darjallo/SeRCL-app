@@ -25,19 +25,23 @@ GROUP_PALETTE = [to_hex(plt.cm.tab10(i)) for i in range(10)] + [c.lower() for c 
 # Colour scale for numerical labels shown as a gradient ("Colour as gradient")
 GRADIENT_SCALE = "Viridis"
 
-# Marker shapes for the HDBSCAN clusters, given out in this order
-PLOTLY_MARKERS = [
-    "circle",
-    "square",
-    "diamond",
-    "triangle-up",
-    "triangle-down",
-    "triangle-left",
-    "triangle-right",
-    "pentagon",
-    "hexagon",
-    "hexagon2",
+# Marker shapes for the HDBSCAN clusters, given out in this order: 20
+# clearly different filled shapes (the first 9 as before; "hexagon2" was
+# dropped, it looked almost like "hexagon"), then the same 20 as outlines
+# ("-open"). So up to 40 clusters never share a shape (note 12).
+FILLED_MARKERS = [
+    "circle", "square", "diamond", "triangle-up", "triangle-down",
+    "triangle-left", "triangle-right", "pentagon", "hexagon", "star",
+    "cross", "x", "hexagram", "star-triangle-up", "star-square",
+    "hourglass", "bowtie", "diamond-wide", "star-diamond", "triangle-ne",
 ]
+PLOTLY_MARKERS = FILLED_MARKERS + [f"{symbol}-open" for symbol in FILLED_MARKERS]
+
+# Legend font size by number of entries: (up to this many entries, size).
+# Long legends get a smaller font so they still fit next to the plot, also
+# in saved images; longer ones get LEGEND_FONT_MIN (note 12).
+LEGEND_FONT_STEPS = [(12, 24), (20, 18), (30, 14)]
+LEGEND_FONT_MIN = 12
 
 
 def sorted_unique(values):
@@ -122,6 +126,9 @@ def cluster_markers(clusters):
     """
     Choose a marker shape for each HDBSCAN cluster.
 
+    Up to 40 clusters each get their own shape (see PLOTLY_MARKERS); with
+    more clusters, the shapes are used again from the start.
+
     Args:
         clusters (list): The cluster labels, in a fixed order (see sorted_clusters).
 
@@ -130,6 +137,27 @@ def cluster_markers(clusters):
     """
     return {category: PLOTLY_MARKERS[i % len(PLOTLY_MARKERS)]
             for i, category in enumerate(clusters)}
+
+
+def legend_font_size(n_entries):
+    """
+    Font size for a legend with n_entries entries (note 12).
+
+    Up to 12 entries keep the large font (24 px). Longer legends get a
+    smaller font, so they still fit next to the plot, also in saved images
+    (1500 x 1500 px). In the app, a legend that is still too long can be
+    scrolled.
+
+    Args:
+        n_entries (int): Number of entries in the legend.
+
+    Returns:
+        int: Font size in pixels.
+    """
+    for most_entries, size in LEGEND_FONT_STEPS:
+        if n_entries <= most_entries:
+            return size
+    return LEGEND_FONT_MIN
 
 
 def parameter_lines(title, settings):
@@ -175,7 +203,15 @@ def square_fig(x, y):
     return x_range, y_range, x_delta, y_delta, x_max, y_max
 
 
-def add_legend_entry(fig, name, symbol, color, legend="legend"):
+def legend_marker_size(n_entries):
+    """
+    Size of the legend symbols: 20 px, but never larger than the legend
+    font, so long legends with a small font stay balanced (note 12).
+    """
+    return min(20, legend_font_size(n_entries))
+
+
+def add_legend_entry(fig, name, symbol, color, legend="legend", size=20):
     """
     Add an entry to a legend of the figure, without drawing a data point.
 
@@ -188,11 +224,12 @@ def add_legend_entry(fig, name, symbol, color, legend="legend"):
         symbol (str): Plotly marker symbol, e.g. "circle".
         color (str): Marker colour.
         legend (str): Which legend: "legend" (the first) or "legend2".
+        size (int): Size of the symbol in pixels.
     """
     fig.add_trace(go.Scatter(
         x=[None], y=[None],  # no point in the plot itself
         mode='markers',
-        marker=dict(color=color, symbol=symbol, size=20),
+        marker=dict(color=color, symbol=symbol, size=size),
         name=name,
         legend=legend,
         showlegend=True,
@@ -210,8 +247,9 @@ def add_group_legend(fig, unique_groups, colours, legend="legend"):
         colours (dict): The colour of each group (see group_colours).
         legend (str): Which legend: "legend" (the first) or "legend2".
     """
+    size = legend_marker_size(len(unique_groups))
     for group in unique_groups:
-        add_legend_entry(fig, str(group), 'circle', colours[group], legend)
+        add_legend_entry(fig, str(group), 'circle', colours[group], legend, size)
 
 
 def gradient_colour_axis(colour_values, colour_title, font_colour=None):
@@ -289,7 +327,7 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
     # entries never overlap).
     fig.update_layout(showlegend=True,
                       legend=dict(x=1.02, y=1, xanchor='left', yanchor='top',
-                                  font=dict(size=24)))
+                                  font=dict(size=legend_font_size(len(unique_groups)))))
     # Free zoom (To-Do 3.4): the axes are not locked to each other. The
     # first view still has equally long ranges on both axes.
     fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False,
@@ -367,10 +405,10 @@ def clustering_visual(x, y, groups, categories, hover_texts,
         showlegend=True,
         # Left legend: HDBSCAN classes (marker shape)
         legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
-                    font=dict(size=24, color="black")),
+                    font=dict(size=legend_font_size(len(clusters)), color="black")),
         # Right legend: known groups (marker colour)
         legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
-                     font=dict(size=24, color="black")),
+                     font=dict(size=legend_font_size(len(unique_groups)), color="black")),
         margin=dict(b=200),  # room for the axis title and parameter text below the plot
         # No fixed size: the app shows the plot as the biggest square that
         # fits the screen (To-Do 3.4). Images are saved at a fixed size
@@ -386,7 +424,8 @@ def clustering_visual(x, y, groups, categories, hover_texts,
     fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, range=y_range)
 
     for category in clusters:
-        add_legend_entry(fig, cluster_name(category), markers[category], "grey", legend="legend")
+        add_legend_entry(fig, cluster_name(category), markers[category], "grey",
+                         legend="legend", size=legend_marker_size(len(clusters)))
 
     if gradient:
         fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title, "black"))

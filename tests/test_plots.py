@@ -1,6 +1,7 @@
 """Tests for the figures (src.visual)."""
 
 import numpy as np
+import pytest
 
 import src.visual as v
 
@@ -137,3 +138,43 @@ def test_umap_and_spimp_plots_have_a_white_background():
                 v.spimp_plot(data, data / 2, 0)):
         assert (fig.layout.paper_bgcolor, fig.layout.plot_bgcolor) == ("white", "white")
         assert fig.layout.font.color == "black"
+
+
+def test_up_to_40_clusters_never_share_a_shape():
+    """40 clusters get 40 different marker shapes (note 12); the 41st starts again."""
+    markers = v.cluster_markers(list(range(41)))
+
+    assert len(set(markers[c] for c in range(40))) == 40
+    assert markers[40] == markers[0]
+
+
+def test_first_marker_shapes_are_unchanged():
+    """The first 9 clusters keep the shapes they had before."""
+    assert v.PLOTLY_MARKERS[:9] == ["circle", "square", "diamond", "triangle-up",
+                                    "triangle-down", "triangle-left", "triangle-right",
+                                    "pentagon", "hexagon"]
+
+
+@pytest.mark.parametrize("n_entries, size", [
+    (1, 24), (12, 24), (13, 18), (20, 18), (21, 14), (30, 14), (31, 12), (200, 12)])
+def test_legend_font_size(n_entries, size):
+    """Long legends get a smaller font (note 12)."""
+    assert v.legend_font_size(n_entries) == size
+
+
+def test_long_legends_get_a_smaller_font():
+    """30 groups: font 14 in the group legend; 3 clusters keep font 24."""
+    groups = [f"g{i}" for i in range(30)]
+    fig = v.clustering_visual(
+        x=np.arange(30), y=np.arange(30), groups=groups,
+        categories=np.arange(30) % 3, hover_texts=groups)
+
+    assert fig.layout.legend2.font.size == 14
+    assert fig.layout.legend.font.size == 24
+    umap_fig = v.dim_red_visual(np.arange(45), np.arange(45), list(range(45)))
+    assert umap_fig.layout.legend.font.size == 12
+
+
+def test_legend_symbols_shrink_with_the_font():
+    """Legend symbols: 20 px, but not larger than a smaller legend font."""
+    assert [v.legend_marker_size(n) for n in (3, 15, 25, 45)] == [20, 18, 14, 12]

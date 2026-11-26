@@ -154,3 +154,30 @@ def test_too_few_samples_give_a_message_not_a_crash(uploaded):
     assert not uploaded.exception
     assert any("UMAP needs at least 4" in text for text in error_texts(uploaded))
     assert not uploaded.session_state["step_1_ok"]
+
+
+# Custom colours (note 13) -----------------------------------------------
+
+def run_to_final_plot(at):
+    """Click through columns (main label: Group), SpImp, UMAP and HDBSCAN."""
+    at.number_input(key=START_COLUMN).set_value(4).run()
+    widget(at.selectbox, MAIN_LABEL).set_value("Group")
+    submit(at, "confirm_form")
+    widget(at.selectbox, "Select an action").set_value("SpImp")
+    submit(at, "data_normalise_form")
+    submit(at, "umap_params")
+    submit(at, "hdbscan_params")
+    assert not at.exception
+    return at
+
+
+def test_reset_all_colours(uploaded):
+    """A custom colour can be taken back with "Reset all colours"."""
+    at = run_to_final_plot(uploaded)
+    at.text_input(key="custom_colour_A").input("red").run()
+    assert at.session_state["custom_group_colors"] == {"A": "red"}
+
+    next(b for b in at.button if b.label == "Reset all colours").click().run()
+    assert not at.exception
+    assert at.session_state["custom_group_colors"] == {}
+    assert at.text_input(key="custom_colour_A").value == ""
