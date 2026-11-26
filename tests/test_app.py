@@ -14,6 +14,8 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
+import src.forms as f
+
 PROJECT = Path(__file__).resolve().parents[1]
 STALE_MESSAGE = "The filtered data have changed since the pretreatment"
 
@@ -63,8 +65,8 @@ def test_new_threshold_hides_old_results_until_pretreatment_runs_again(app):
     assert not app.exception
     assert shows_umap_step(app) and not shows_stale_message(app)
 
-    widget(app.slider, "% of feature value considered as noise").set_value(10)
-    submit(app, "noise filter")
+    widget(app.slider, f.THRESHOLD_LABEL).set_value(10)
+    submit(app, "threshold")
     assert not app.exception
     assert shows_stale_message(app) and not shows_umap_step(app)
 

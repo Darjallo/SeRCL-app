@@ -156,7 +156,7 @@ def analysis_report(settings, categories, created=None):
             ("Additional labels", ", ".join(map(str, s["extra_labels"])) or "none"),
             ("Negative values", "set to 0"),
         ]),
-        ("1. Threshold (noise filter)", [
+        ("1. Row normalisation and threshold", [
             ("Each sample normalised to sum 1", "yes (always, also at 0 %)"),
             ("Values below this % of each variable's maximum set to 0",
              f"{s['threshold_percent']} %"),

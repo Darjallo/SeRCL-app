@@ -123,17 +123,17 @@ def test_spimp_does_not_depend_on_sample_intensity():
                                ct.spimp(data).to_numpy(), rtol=1e-12)
 
 
-# --- Noise filter ----------------------------------------------------------
+# --- Row normalisation and threshold ---------------------------------------
 #
 #   1. divide each row by its sum (rows sum to 1)
 #   2. in each column, set values below t % of the column maximum to 0
 #   3. divide each row by its sum again
 
-NOISY = [[2, 6, 2],    # row sum 10 -> 0.2 0.6 0.2
+TWO_SAMPLES = [[2, 6, 2],    # row sum 10 -> 0.2 0.6 0.2
          [1, 1, 8]]    # row sum 10 -> 0.1 0.1 0.8
 
 
-def test_noise_filter_by_hand():
+def test_threshold_by_hand():
     """
     t = 60 %
       column maxima 0.2, 0.6, 0.8 -> thresholds 0.12, 0.36, 0.48
@@ -143,17 +143,17 @@ def test_noise_filter_by_hand():
     expected = [[0.25, 0.75, 0.0],
                 [0.0, 0.0, 1.0]]
 
-    result = ct.noise_filter(table(NOISY), 60)
+    result = ct.normalise_rows_and_threshold(table(TWO_SAMPLES), 60)
 
     np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
 
 
-def test_noise_filter_at_zero_percent_only_normalises_rows():
+def test_threshold_at_zero_percent_only_normalises_rows():
     """With t = 0 nothing is removed, but each row still sums to 1."""
     expected = [[0.2, 0.6, 0.2],
                 [0.1, 0.1, 0.8]]
 
-    result = ct.noise_filter(table(NOISY), 0)
+    result = ct.normalise_rows_and_threshold(table(TWO_SAMPLES), 0)
 
     np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
 

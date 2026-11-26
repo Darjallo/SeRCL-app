@@ -184,7 +184,8 @@ def file_vals_labels(df_raw, data_type, labels, metadata):
 @st.cache_data
 def filter_features(df, percent):
     """
-    Apply the optional noise filter (ct.noise_filter).
+    Normalise the rows and apply the optional threshold
+    (ct.normalise_rows_and_threshold).
 
     Cached: it runs on every page update, so the result is reused as long
     as the data and the percentage stay the same.
@@ -196,7 +197,7 @@ def filter_features(df, percent):
     Returns:
         pd.DataFrame: The filtered, row-normalised measurements.
     """
-    return ct.noise_filter(df, percent)
+    return ct.normalise_rows_and_threshold(df, percent)
 
 
 @st.cache_data
@@ -205,7 +206,8 @@ def first_processing(df_data, dataprep1):
     Apply the chosen pretreatment (cached).
 
     Args:
-        df_data (pd.DataFrame): Measurements after the noise filter.
+        df_data (pd.DataFrame): Measurements after row normalisation and
+            threshold.
         dataprep1 (str): "SpImp", or anything else for no pretreatment.
 
     Returns:
@@ -596,23 +598,28 @@ if len(st.session_state['df_raw']) > 0:
             st.session_state["step_1_ok"] = True
 
             with col_upl_2:
-                st.subheader(':blue[Selected data for processing:]')
+                st.subheader(':blue[Measurements from the file (negative values set to 0):]')
                 st.dataframe(df_vals, key='row_values')
                 st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
 
 
 if st.session_state["step_1_ok"]:
     st.divider()
-    st.subheader('Optional step: use threshold for features')
+    st.subheader('Row normalisation and optional threshold')
+    # Say what this step really does (note 4): the row normalisation always
+    # happens, also at 0 %, and the threshold is not a noise level
+    st.caption("Each sample is scaled to a total of 1 (row normalisation), also "
+               "at 0 %. Optionally, values below a percentage of each variable's "
+               "largest value are then set to 0, and each sample is scaled to 1 again.")
     col_filter1, col_filter2 = st.columns(2)
 
     with col_filter1:
-        percent, filter_submit = f.noise_filter_form()
+        percent, filter_submit = f.threshold_form()
 
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
 
     with col_filter2:
-        st.subheader(':blue[Filtered data:]')
+        st.subheader(':blue[After normalisation and threshold:]')
         st.dataframe(st.session_state['df_vals'], key='row_values')
 
 # ______________________________________________________________________________
@@ -657,9 +664,9 @@ if st.session_state["step_1_ok"]:
 
             if len(st.session_state["df_norm"]) > 0:
                 if dataprep1 == "SpImp":
-                    st.subheader(':blue[Data after SpImp processing:]')
+                    st.subheader(':blue[Data after SpImp:]')
                 else:
-                    st.subheader(':blue[Data after no processing:]')
+                    st.subheader(':blue[Data without pretreatment:]')
                 st.dataframe(st.session_state["df_norm"])
 
                 if dataprep1 == "SpImp":

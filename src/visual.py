@@ -457,7 +457,8 @@ def spimp_plot(df, df_norm, number):
     Show one sample's spectrum before and after SpImp, side by side.
 
     Args:
-        df (pd.DataFrame): Data before SpImp, one row per sample.
+        df (pd.DataFrame): Data before SpImp, one row per sample. In the
+            app: after row normalisation and threshold, not the raw values.
         df_norm (pd.DataFrame): Data after SpImp, same shape.
         number (int): Row index of the sample to show (0 = first).
 
@@ -466,21 +467,20 @@ def spimp_plot(df, df_norm, number):
     """
 
     x = list(df.columns)
-    y_original = df.iloc[number, :].tolist()
-    y_modified = df_norm.iloc[number, :].tolist()
+    y_before = df.iloc[number, :].tolist()
+    y_after = df_norm.iloc[number, :].tolist()
 
-    # Create 1x2 subplot layout
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("Original", "Modified"))
+    # Panel titles say what is shown (note 4): the left panel is not the
+    # raw data, but the data after row normalisation and threshold
+    fig = make_subplots(rows=1, cols=2, subplot_titles=(
+        "Before SpImp (row-normalised, threshold applied)", "After SpImp"))
 
-    # Original plot
     fig.add_trace(
-        go.Scatter(x=x, y=y_original, mode='lines', name='Original'),
+        go.Scatter(x=x, y=y_before, mode='lines', name='Before SpImp'),
         row=1, col=1
     )
-
-    # Modified plot
     fig.add_trace(
-        go.Scatter(x=x, y=y_modified, mode='lines', line=dict(color='red'), name='Modified'),
+        go.Scatter(x=x, y=y_after, mode='lines', line=dict(color='red'), name='After SpImp'),
         row=1, col=2
     )
 

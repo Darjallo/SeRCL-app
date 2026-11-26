@@ -115,6 +115,18 @@ checked against the current code on the test data.
 - Note 13: "Reset all colours" button in "Customise colours of the
   data", and the colours set are listed there. Changing a colour still
   re-runs the page (no form), but UMAP is not recomputed.
+- Note 4, wording (no change in results):
+  - The threshold is now called "Set to 0 the values below this % of
+    the variable's maximum", with a help text saying it is not a
+    noise level; the step is "Row normalisation and optional
+    threshold" and says that each sample is always scaled to 1.
+  - The tables say what they show ("Measurements from the file",
+    "After normalisation and threshold", "Data after SpImp"), and
+    the SpImp plot panels are "Before SpImp (row-normalised, threshold
+    applied)" and "After SpImp" (were "Original" / "Modified").
+  - Code: noise_filter() is now normalise_rows_and_threshold(), the
+    form is threshold_form(); the report section is "1. Row
+    normalisation and threshold".
 
 2b. Still open
 
@@ -127,19 +139,10 @@ Pre-processing: make every step visible and a real choice
   Note: with SpImp this makes no difference (SpImp divides by the row sum
   itself; tested), but it does with pretreatment "None", and it changes
   which values the threshold removes. Changes results with "None".
-- Note 4: say what the tables and plots show. The "Filtered data" table
-  shows row-normalised values; the "Original" panel of the SpImp plot
-  shows normalised and thresholded data; the raw values are never shown.
-- Note 4: the "noise" threshold is a percentage of each variable's
-  maximum across all samples, not an estimate of noise: a real but low
-  signal in one sample is removed even if it is well above that sample's
-  noise level. Rename it to what it does (e.g. "Set to 0 the values below
-  X % of the variable's maximum") and explain it in the help text;
-  optionally add a per-sample noise option (e.g. below X % of the
-  sample's own maximum, or below a noise level from a signal-free
-  region). NB: Step 4a named the function noise_filter() and fixed
-  "noize" -> "noise", which keeps the misleading word; rename it again
-  together with this change.
+- Note 4, optional: a per-sample noise option (e.g. values below X % of
+  the sample's own maximum, or below a noise level measured in a
+  signal-free region). Changes results; discuss with Daria. (The
+  wording part of note 4 is done, see 2a.)
 
 UMAP settings and plots
 - Note 3: HDBSCAN clusters on all UMAP components, but the plots show

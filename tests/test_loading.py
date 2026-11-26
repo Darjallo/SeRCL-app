@@ -108,7 +108,7 @@ def test_german_semicolon_file_with_decimal_commas():
 def test_excel_empty_rows_and_columns_are_ignored():
     """
     An empty column (here between "Group" and the measurements) and an
-    empty row used to be read as data; the noise filter then failed with
+    empty row used to be read as data; the threshold step then failed with
     "Input contains NaN".
     """
     upload = make_excel_upload([
@@ -123,7 +123,7 @@ def test_excel_empty_rows_and_columns_are_ignored():
     assert list(df.columns) == ["Sample", "Group", 9.0, 8.5]
     assert df["Sample"].tolist() == ["S1", "S2"]
     assert df.index.tolist() == [0, 1]
-    ct.noise_filter(df.iloc[:, 2:], 0)            # no longer fails
+    ct.normalise_rows_and_threshold(df.iloc[:, 2:], 0)            # no longer fails
 
 
 def test_rows_with_only_spaces_count_as_empty():

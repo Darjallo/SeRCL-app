@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Calculations of the SeRCL pipeline: reading files, noise filter, SpImp,
-scaling, UMAP and HDBSCAN.
+Calculations of the SeRCL pipeline: reading files, row normalisation and
+threshold, SpImp, scaling, UMAP and HDBSCAN.
 
 Created on Wed Sep 25 16:50:31 2024
 
@@ -246,9 +246,13 @@ def set_negatives_to_zero(df):
     return df.map(lambda x: 0 if (isinstance(x, (int, float)) and x < 0) else x)
 
 
-def noise_filter(df, t):
+def normalise_rows_and_threshold(df, t):
     """
-    Remove small values ("noise") from each column.
+    Normalise each sample to a total of 1 and set small values to 0.
+
+    The threshold compares each value with the largest value of the same
+    variable in any sample; it is not a noise level of each sample
+    (note 4). Earlier name: noise_filter.
 
     1. Normalise each row so it sums to 1 (L1 normalisation).
     2. In each column, set values below t % of that column's maximum to 0.
@@ -293,8 +297,8 @@ def spimp(df):
     sum to 0 are kept as they are.
 
     Args:
-        df (pd.DataFrame): Measurements after the noise filter, one row per
-            sample.
+        df (pd.DataFrame): Measurements after row normalisation and
+            threshold, one row per sample.
 
     Returns:
         pd.DataFrame: The SpImp values, same shape and columns as df.

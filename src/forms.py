@@ -100,17 +100,31 @@ def data_metadata_labels(df):
     return [label_main], list(set(labels+[label_main])), metadata_unused, submit_button
 
 
-# 1.3 noise filter for features
-def noise_filter_form():
+# 1.3 threshold for small values
+THRESHOLD_LABEL = "Set to 0 the values below this % of the variable's maximum"
+
+
+def threshold_form():
     """
-    Show the optional noise filter (see customtools.noise_filter).
+    Show the optional threshold (see customtools.normalise_rows_and_threshold).
+
+    It is not a noise level (note 4): it compares each value with the
+    largest value of the same variable in any sample.
 
     Returns:
-        tuple: (percent, submit_button). percent is 0-100; 0 = no filter.
+        tuple: (percent, submit_button). percent is 0-100; 0 = no value is
+        set to 0.
     """
-    with st.form("noise filter"):
-        percent = st.slider("% of feature value considered as noise",
-                            min_value=0, max_value=100, value=0)
+    with st.form("threshold"):
+        percent = st.slider(
+            THRESHOLD_LABEL, min_value=0, max_value=100, value=0,
+            help="Each sample is first scaled to a total of 1 (row normalisation; "
+                 "this also happens at 0 %). Then, in each variable, values below "
+                 "this percentage of that variable's largest value in any sample "
+                 "are set to 0, and each sample is scaled to 1 again. This is not "
+                 "a noise level of each sample: a real but small signal is set to "
+                 "0 if it is below X % of the largest value of that variable in "
+                 "another sample. 0 % sets no value to 0.")
         submit_button = st.form_submit_button("Submit")
     return percent, submit_button
 

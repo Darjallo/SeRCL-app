@@ -138,11 +138,15 @@ the settings of a step.
    columns, and press Submit. The start column is kept when you load the
    next file. If the main label is missing or a measurement is not a
    number, a message says what to fix before you can go on.
-3. **Noise filter (optional).** *% of feature value considered as noise*:
-   in each variable, values below this percentage of that variable's maximum
-   are set to 0. Leave it at 0 to keep all values.
+3. **Row normalisation and optional threshold.** Each sample is scaled to a
+   total of 1 (always, also at 0 %). *Set to 0 the values below this % of the
+   variable's maximum*: in each variable, values below this percentage of
+   that variable's largest value in any sample are set to 0, and each sample
+   is scaled to 1 again. This is not a noise level of each sample. Leave it
+   at 0 % to keep all values.
 4. **Pretreatment.** Choose **SpImp** (recommended) or None. The plot shows
-   one sample before and after SpImp; use the slider to look at other samples.
+   one sample before SpImp (after row normalisation and threshold, not the
+   raw values) and after SpImp; use the slider to look at other samples.
 5. **UMAP** (map of the samples). The settings have help texts (ⓘ):
    - *Number of neighbors*: small values show local detail, large values the
      overall structure (at least 2).
@@ -210,12 +214,14 @@ are hidden until you press Submit under the pretreatment again.
 ## 5. Method
 
 ```
-data file → negatives set to 0 → noise filter (optional) → SpImp → StandardScaler → UMAP → HDBSCAN
+data file → negatives set to 0 → row normalisation + threshold (optional) → SpImp → StandardScaler → UMAP → HDBSCAN
 ```
 
-**Noise filter.** Each sample is normalised to a total of 1. In each variable,
-values below *t* % of that variable's maximum are set to 0, and each sample
-is normalised to 1 again. With *t* = 0 nothing is removed.
+**Row normalisation and threshold.** Each sample is normalised to a total of
+1. In each variable, values below *t* % of that variable's maximum (over all
+samples) are set to 0, and each sample is normalised to 1 again. With *t* = 0
+nothing is set to 0, but the samples are still normalised. The threshold is
+relative to each variable's largest value, not a noise level of each sample.
 
 **SpImp (Species Importance).** Each value is divided by the total of its
 sample and weighted by how rare the variable is across samples:
@@ -273,7 +279,7 @@ More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 ```text
 ├── main.py                 # The Streamlit app: page layout and the steps
 ├── src/
-│   ├── customtools.py      # Calculations: file reading, noise filter, SpImp, UMAP, HDBSCAN
+│   ├── customtools.py      # Calculations: file reading, normalisation and threshold, SpImp, UMAP, HDBSCAN
 │   ├── export.py           # Results table, report of all settings, plot images
 │   ├── forms.py            # The input forms of each step
 │   └── visual.py           # The Plotly figures

@@ -29,7 +29,7 @@ ABSOLUTE_TOLERANCE = 1e-9
 STEPS = [
     "measurements",
     "filtered_0pct",
-    f"filtered_{pipeline.NOISE_PERCENT}pct",
+    f"filtered_{pipeline.THRESHOLD_PERCENT}pct",
     "spimp",
     "scaled",
     "umap",

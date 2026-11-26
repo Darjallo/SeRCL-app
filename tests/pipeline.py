@@ -24,7 +24,7 @@ EXAMPLE_FILE_GERMAN = DATA_DIR / "example_spectra_german.txt"
 
 # --- Fixed settings (what a user would pick in the app's forms) -------------
 N_METADATA_COLUMNS = 3  # "Sample", "Group", "Batch"; measurements start at column 4
-NOISE_PERCENT = 5  # optional noise filter; the app's default is 0 (filter off)
+THRESHOLD_PERCENT = 5  # optional threshold; the app's default is 0 (nothing set to 0)
 UMAP_SETTINGS = {"neigh": 10, "min_dist": 0.5, "ncomp": 2, "m": "euclidean"}
 UMAP_SEED = 42
 HDBSCAN_SETTINGS = {
@@ -93,15 +93,15 @@ def run_pipeline():
         reference file names (e.g. "spimp" -> reference/spimp.csv).
     """
     measurements = load_measurements(EXAMPLE_FILE)
-    filtered_0pct = ct.noise_filter(measurements, 0)
-    filtered = ct.noise_filter(measurements, NOISE_PERCENT)
+    filtered_0pct = ct.normalise_rows_and_threshold(measurements, 0)
+    filtered = ct.normalise_rows_and_threshold(measurements, THRESHOLD_PERCENT)
     spimp = ct.spimp(filtered)
     scaled = ct.normal(spimp, "StandardScaler")
     embedding = run_umap(scaled)
     return {
         "measurements": measurements,
         "filtered_0pct": filtered_0pct,
-        f"filtered_{NOISE_PERCENT}pct": filtered,
+        f"filtered_{THRESHOLD_PERCENT}pct": filtered,
         "spimp": spimp,
         "scaled": scaled,
         "umap": embedding,
