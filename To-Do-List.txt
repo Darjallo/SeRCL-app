@@ -4,7 +4,8 @@ Open points noted during the code clean-up (November 2026).
 
 1. StandardScaler cancels the SpImp weights          [discuss with Daria]
 2. Colleague's review notes: what is done, what is open
-3. Other open points found during the clean-up
+3. New requests (26 Nov 2026): bugs, plots, colours, export, title
+4. Other open points found during the clean-up
 
 
 1. StandardScaler cancels the SpImp weights before UMAP   [discuss with Daria]
@@ -172,22 +173,98 @@ Results table, legends and colours
   (UMAP itself is no longer recomputed).
 
 
-3. Other open points found during the clean-up
+3. New requests (26 Nov 2026)
+-----------------------------
+Status checked on 26 Nov 2026 against the current code.
+
+Bugs
+3.1 Excel files with empty rows or columns break the app.         [DONE]
+    Was: an empty column was read as "Unnamed: 2" and an empty row as a
+    row of blanks (NaN); the noise filter then failed with "Input
+    contains NaN". Fixed: rows and columns that are completely empty (or
+    contain only spaces) are removed when a file is read, for .xlsx,
+    .csv and .txt. Still open: rows with only SOME missing values need a
+    clear message (see note 11).
+3.2 German characters (ä, ö, ü, ß).                                [DONE]
+    .xlsx and "CSV UTF-8" files already worked. CSV files saved with
+    Excel's default German format "CSV (Trennzeichen-getrennt)"
+    (Windows-1252) failed with "'utf-8' codec can't decode ...". Fixed:
+    text files are read as UTF-8 and, if that fails, as Windows-1252.
+
+Plots
+3.3 Choose which UMAP dimension is shown on each axis, in the UMAP plot
+    and in the final (HDBSCAN) plot.                    [open - feature]
+    Today both plots always show dimensions 1 and 2, while HDBSCAN
+    clusters on all dimensions. Add "x axis" / "y axis" choices
+    (dimension 1..n); the axis titles should say which dimension is
+    shown. Linked: note 3 (3D plot, warning, upper limit).
+3.4 Zoom keeps a fixed ratio instead of a square.    [open - decided]
+    Not changed during the clean-up: both plots lock the axes 1:1
+    (Plotly "scaleanchor", since the original plot code), so zooming
+    keeps that ratio, and the final plot is as wide as the page while its
+    height is fixed.
+    DECIDED (26 Nov 2026): zoom is free (remove the 1:1 axis lock), and
+    the plot is the biggest square that fits on the screen. The first
+    view still shows equal ranges on both axes, so distances look right
+    until the user zooms.
+    To investigate: Streamlit does not tell Python the screen size;
+    likely options are a CSS rule that keeps the plot area square
+    (aspect-ratio) or Plotly's responsive sizing; avoid adding a new
+    package for this.
+3.5 More colours for labels with many different values.  [open - feature]
+    Today: matplotlib's "tab10" palette has 10 colours; from the 11th
+    group on, all groups get the same colour (verified). Use a larger
+    palette (e.g. 20-26 distinct colours, or generated colours for any
+    number). NB: beyond ~20 groups colours become hard to tell apart;
+    long legends may need a smaller font or scrolling. Linked: note 12.
+3.6 Colour gradient for numerical labels.       [open - feature, decided]
+    For a numerical metadata column (e.g. year, alcohol content), colour
+    the points along a continuous colour scale with a colour bar, instead
+    of one colour per value.
+    DECIDED (26 Nov 2026): a switch ("Colour as gradient") next to the
+    label choice, offered when the chosen label column is numerical.
+    With the switch on: a colour bar replaces the group legend, and the
+    custom colours per group do not apply.
+
+Export
+3.7 SVG export: does it work, and is it needed?            [to evaluate]
+    Known: kaleido 0.2.1 hangs on Windows even for a trivial figure
+    (tested locally); not tested on Streamlit Cloud. packages.txt
+    installs chromium, which kaleido 0.2.1 does not need.
+    Alternative to test: Plotly's own camera button in the plot toolbar
+    can save SVG directly in the browser (st.plotly_chart passes a
+    "config" setting to Plotly), with no kaleido or chromium. If that
+    works, the separate SVG form, kaleido and chromium could be removed.
+3.8 Results table: all sample information, then clusters, then UMAP.
+                                                        [open - feature]
+    Today the table only has the UMAP coordinates, category and
+    probability. Wanted column order: all metadata columns (sample ID,
+    labels, ...), then the HDBSCAN cluster (category, probability), then
+    the UMAP dimensions (named UMAP1, UMAP2, ...). Linked: note 15.
+3.9 A .txt report with every step and setting, downloaded with the
+    results.                                            [open - feature]
+    Should list: date, app version, package versions, file name, data
+    type (decimal point/comma), first measurement column, labels, number
+    of samples and variables, threshold %, pretreatment (and how many
+    variables SpImp removed), scaling, UMAP settings (neighbours,
+    distance, components, metric, seed), HDBSCAN settings, and the
+    number of clusters and noise points.
+
+Title and logos
+3.10 Dashboard title and logos.             [open - waiting for logo files]
+    Today the title is "Graph theory based pipeline for data
+    exploration" with the BfR logo. Change the title to SeRCl and add
+    the new logos (files to be sent).
+
+
+4. Other open points found during the clean-up
 ----------------------------------------------
 - Streamlit Cloud Python version: requirements.txt is now pinned
   (numpy 2.0.1), which only installs on Python 3.9-3.12. Check in the
   app's settings on share.streamlit.io that Python 3.12 is selected
   before deploying the cleaned-up version.
-- packages.txt installs chromium on Streamlit Cloud. It was added
-  together with kaleido 0.2.1, which does not need it (only kaleido 1.x
-  does). Try deploying without it; keep it if SVG export then fails.
-- SVG export hangs on Windows: kaleido 0.2.1 hangs even on a trivial
-  figure in the local UMAP_Dashboard environment. Check on Streamlit
-  Cloud; a newer kaleido (1.x) would need a newer plotly.
 - UMAP fails with fewer than 4 samples (its spectral start needs more
   points); the app does not warn about this yet.
-- German CSV exports from Excel may use an older text encoding (cp1252);
-  sample names with ä, ö, ü, ß might fail to load. Test with a real file.
 - Error message for unreadable files comes straight from pandas and is
   technical; make it friendlier.
 - 110 code lines are longer than 79 characters (mostly help texts);
