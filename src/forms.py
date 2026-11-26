@@ -276,6 +276,34 @@ def select_label():
     return label, submit_button
 
 
+def select_plot_axes(name, n_components):
+    """
+    Let the user choose which UMAP dimension is shown on each axis.
+
+    HDBSCAN clusters on all UMAP dimensions, but a plot shows two, so
+    looking at other pairs can show how clusters are separated (To-Do 3.3).
+
+    Args:
+        name (str): Which plot this is for, e.g. "umap" or "final"; keeps
+            the choices of different plots apart.
+        n_components (int): Number of UMAP dimensions.
+
+    Returns:
+        tuple: (x_index, y_index), 0-based column numbers of the embedding.
+    """
+    options = list(range(n_components))
+    col_x, col_y = st.columns(2)
+    # The number of dimensions is part of the key, so the choice starts
+    # again at dimensions 1 and 2 whenever that number changes.
+    x_index = col_x.selectbox("x axis", options, index=0,
+                              format_func=lambda i: f"UMAP {i + 1}",
+                              key=f"{name}_x_axis_{n_components}")
+    y_index = col_y.selectbox("y axis", options, index=1,
+                              format_func=lambda i: f"UMAP {i + 1}",
+                              key=f"{name}_y_axis_{n_components}")
+    return x_index, y_index
+
+
 def select_hover():
     """
     Let the user choose which metadata column is shown on mouse-over.

@@ -237,18 +237,19 @@ def gradient_colour_axis(colour_values, colour_title, font_colour=None):
 
 
 def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
-                   colour_title=""):
+                   colour_title="", x_title="UMAP 1", y_title="UMAP 2"):
     """
     Plot the UMAP result, each sample coloured by its group.
 
     Args:
-        x, y (array-like): The first two UMAP coordinates of each sample.
+        x, y (array-like): The two UMAP coordinates shown, for each sample.
         groups (list): The group (known label) of each sample.
         custom_colours (dict): Optional {group: colour} chosen by the user.
         colour_values (list): Optional number of each sample. If given, the
             points are coloured along a colour scale with a colour bar
             ("Colour as gradient") instead of one colour per group.
         colour_title (str): Title of the colour bar.
+        x_title, y_title (str): Axis titles, e.g. "UMAP 1" (To-Do 3.3).
 
     Returns:
         go.Figure: The plot.
@@ -286,9 +287,11 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
                       legend=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                                   font=dict(size=24)))
     fig.update_xaxes(scaleanchor="y", showgrid=False, zeroline=False,
-                     showticklabels=False, range=x_range, scaleratio=1)
+                     showticklabels=False, range=x_range, scaleratio=1,
+                     title_text=x_title)
     fig.update_yaxes(scaleanchor="x", showgrid=False, zeroline=False,
-                     showticklabels=False, range=y_range, scaleratio=1)
+                     showticklabels=False, range=y_range, scaleratio=1,
+                     title_text=y_title)
 
     if gradient:
         fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title))
@@ -299,12 +302,13 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
 
 def clustering_visual(x, y, groups, categories, hover_texts,
                       custom_colours=None, umap_info=None, hdbscan_info=None,
-                      colour_values=None, colour_title=""):
+                      colour_values=None, colour_title="",
+                      x_title="UMAP 1", y_title="UMAP 2"):
     """
     Plot the final result: UMAP coordinates, colour = group, shape = HDBSCAN cluster.
 
     Args:
-        x, y (array-like): The first two UMAP coordinates of each sample.
+        x, y (array-like): The two UMAP coordinates shown, for each sample.
         groups (list): The group (known label) of each sample.
         categories (array-like): The HDBSCAN cluster of each sample (-1 = noise).
         hover_texts (list): Text shown when the mouse is over each sample.
@@ -315,6 +319,7 @@ def clustering_visual(x, y, groups, categories, hover_texts,
             points are coloured along a colour scale with a colour bar
             ("Colour as gradient") instead of one colour per group.
         colour_title (str): Title of the colour bar.
+        x_title, y_title (str): Axis titles, e.g. "UMAP 1" (To-Do 3.3).
 
     Returns:
         go.Figure: The plot.
@@ -353,8 +358,8 @@ def clustering_visual(x, y, groups, categories, hover_texts,
     # not in data coordinates, so they never overlap, whatever the shape of
     # the data.
     fig.update_layout(
-        xaxis_title="",
-        yaxis_title="",
+        xaxis_title=dict(text=x_title, font=dict(size=18, color="black")),
+        yaxis_title=dict(text=y_title, font=dict(size=18, color="black")),
         showlegend=True,
         # Left legend: HDBSCAN classes (marker shape)
         legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
@@ -362,7 +367,7 @@ def clustering_visual(x, y, groups, categories, hover_texts,
         # Right legend: known groups (marker colour)
         legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                      font=dict(size=24, color="black")),
-        margin=dict(b=170),  # room for the parameter text below the plot
+        margin=dict(b=200),  # room for the axis title and parameter text below the plot
         autosize=False,
         width=900,
         height=900,
@@ -390,7 +395,7 @@ def clustering_visual(x, y, groups, categories, hover_texts,
             xref='paper', yref='paper',  # fractions of the plot area, not data values
             x=x_position, y=0,
             xanchor='left', yanchor='top',
-            yshift=-15,  # pixels below the plot area
+            yshift=-45,  # pixels below the plot area, under the x axis title
             text='<br>'.join(lines),
             showarrow=False,
             font=dict(size=16, color="black"),

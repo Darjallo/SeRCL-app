@@ -220,10 +220,12 @@ def run_umap_and_plot(df_norm):
                              st.session_state["umap_metric"],
                              st.session_state["umap_seed"])
     st.session_state["df_dimred"] = embedding
-    fig = v.dim_red_visual(embedding[:, 0], embedding[:, 1], current_groups(),
+    x_index, y_index = f.select_plot_axes("umap", embedding.shape[1])
+    fig = v.dim_red_visual(embedding[:, x_index], embedding[:, y_index], current_groups(),
                            st.session_state["custom_group_colors"],
                            colour_values=gradient_values(),
-                           colour_title=current_label_column())
+                           colour_title=current_label_column(),
+                           x_title=f"UMAP {x_index + 1}", y_title=f"UMAP {y_index + 1}")
     st.plotly_chart(fig)
 
 
@@ -593,6 +595,8 @@ if clusters_are_current:
                            "one colour per value.")
         hover, hover_button = f.select_hover()
         st.session_state["hover_label"] = hover
+        st.write("UMAP dimensions shown in the plot below:")
+        final_x, final_y = f.select_plot_axes("final", st.session_state["df_dimred"].shape[1])
         # Optional: the user can give any group its own colour
         with st.expander(label="Customise colours of the data", expanded=False):
             st.write("define colours here")
@@ -618,7 +622,8 @@ if clusters_are_current:
         # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
         vals = st.session_state["df_dimred"]
         fig_hdbscan = v.clustering_visual(
-            vals[:, 0], vals[:, 1],
+            vals[:, final_x], vals[:, final_y],
+            x_title=f"UMAP {final_x + 1}", y_title=f"UMAP {final_y + 1}",
             groups=current_groups(),
             categories=st.session_state["class_categories"],
             hover_texts=hover_texts(),

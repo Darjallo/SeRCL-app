@@ -108,6 +108,16 @@ def final_plot_with_gradient(values):
         colour_values=values, colour_title="Year")
 
 
+def test_axis_titles_name_the_dimensions_shown():
+    """The axes say which UMAP dimensions are plotted (To-Do 3.3)."""
+    fig = v.clustering_visual(
+        x=np.arange(6), y=np.arange(6), groups=GROUPS, categories=CATEGORIES,
+        hover_texts=[f"S{i}" for i in range(6)], x_title="UMAP 3", y_title="UMAP 1")
+
+    assert fig.layout.xaxis.title.text == "UMAP 3"
+    assert fig.layout.yaxis.title.text == "UMAP 1"
+
+
 def test_umap_plot_lists_groups_in_fixed_order():
     """The UMAP plot's legend lists the groups in the same fixed order."""
     fig = v.dim_red_visual(np.arange(6), np.arange(6), GROUPS)
