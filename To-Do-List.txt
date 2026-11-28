@@ -292,10 +292,20 @@ Title and logos
 
 4. Other open points found during the clean-up
 ----------------------------------------------
-- Streamlit Cloud Python version: requirements.txt is now pinned
-  (numpy 2.0.1), which only installs on Python 3.9-3.12. Check in the
-  app's settings on share.streamlit.io that Python 3.12 is selected
-  before deploying the cleaned-up version.
+- DONE (27 Nov 2026): upgraded to Python 3.14 and the latest packages
+  (Streamlit 1.67, Plotly 7.2, pandas 3.1, numpy 2.5, scikit-learn 1.9,
+  umap-learn 0.6, numba 0.68). Pretreatment results identical; UMAP maps
+  differ slightly (example file: Procrustes disparity 0.15, same 3
+  clusters, adjusted Rand index 1.0, only the cluster numbers changed).
+  umap-learn is told to keep its 0.5.x layout (compatibility_layout),
+  HDBSCAN uses copy=True. Code changes for Streamlit 1.67: width=
+  "stretch" instead of use_container_width, st.iframe instead of
+  components.html, square-plot CSS needs height: auto.
+- Streamlit Cloud: deploy the new app with Python 3.14 (Advanced
+  settings; see README section 8). The old app's address has the wrong
+  name (sircl), so the app is set up again with the correct name.
+- Later (mid-2027?): move to Python 3.15 once scikit-learn, matplotlib
+  and umap-learn support it. Python 3.14 is supported until Oct 2030.
 - DONE: UMAP's start needs at least 2 more samples than components
   (tested). Tables with fewer than 4 samples get a message at the
   column settings, and the number of components is limited to

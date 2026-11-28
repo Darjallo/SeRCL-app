@@ -160,9 +160,9 @@ def data_norm_form(max_val):
 # Smallest number of neighbours and components UMAP accepts in this app
 MIN_NEIGHBOURS = 2
 MIN_COMPONENTS = 2
-# UMAP's starting layout needs at least 2 more samples than components
-# (tested: 4 samples work with 2 components, 3 samples fail), so the app
-# needs at least 4 samples.
+# A map needs clearly more samples than components: the app asks for at
+# least 2 more (umap-learn 0.5 crashed below that; 0.6 runs, but such a
+# map says nothing), so it needs at least 4 samples.
 MIN_SAMPLES = MIN_COMPONENTS + 2
 
 
@@ -170,8 +170,8 @@ def max_components(n_samples):
     """
     Largest number of UMAP components (dimensions) for n_samples samples.
 
-    UMAP's starting layout (spectral embedding) fails unless there are at
-    least 2 more samples than components, e.g. 5 samples allow at most 3.
+    The app asks for at least 2 more samples than components, e.g. 5
+    samples allow at most 3 (see MIN_SAMPLES).
 
     Args:
         n_samples (int): Number of samples.
@@ -266,8 +266,8 @@ def umap_params_form():
                                 min_value=MIN_COMPONENTS,
                                 max_value=max_components(len(st.session_state['df_vals'])),
                                 value=2,
-                                help="At least 2, and at most the number of samples minus 2 "
-                                     "(UMAP needs this to start). Above the plots you choose "
+                                help="At least 2, and at most the number of samples minus 2. "
+                                     "Above the plots you choose "
                                      "which two components are shown.")
         # dimensionality of the reduced dimension space
 

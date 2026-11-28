@@ -37,26 +37,18 @@ def test_max_components(n_samples, expected):
 
 
 @pytest.mark.parametrize("n_samples", [4, 5, 6])
-def test_max_components_matches_umap(n_samples):
-    """
-    UMAP runs with the maximum number of components and fails with one more.
-
-    The failure shows when all samples are linked in one neighbour graph
-    (here: every sample is a neighbour of every other one); then UMAP's
-    starting layout needs 2 more samples than components.
-    """
+def test_umap_runs_with_the_most_components_allowed(n_samples):
+    """UMAP gives a map with the largest number of components the app allows."""
     values = np.random.default_rng(0).random((n_samples, 6))
     most = f.max_components(n_samples)
 
     for neighbours in (2, n_samples - 1):
         embedding = ct.apply_umap(values, neighbours, 0.5, most, "euclidean", seed=1)
         assert embedding.shape == (n_samples, most)
-    with pytest.raises(TypeError):
-        ct.apply_umap(values, n_samples - 1, 0.5, most + 1, "euclidean", seed=1)
 
 
 def test_at_least_four_samples():
-    """The smallest data set UMAP can map in 2 dimensions."""
+    """The smallest data set the app maps (2 more samples than 2 components)."""
     assert f.MIN_SAMPLES == 4
 
 

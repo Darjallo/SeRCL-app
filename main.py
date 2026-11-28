@@ -19,7 +19,6 @@ import random
 import numpy as np
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 from matplotlib.colors import is_color_like
 
 import src.customtools as ct
@@ -41,6 +40,7 @@ SQUARE_PLOT_CSS = """
 }
 [class*="st-key-square-plot"] [data-testid="stPlotlyChart"] {
     width: 100% !important;
+    height: auto !important;  /* Streamlit sets a fixed height of 450 px */
     aspect-ratio: 1 / 1;
 }
 [class*="st-key-square-plot"] [data-testid="stPlotlyChart"] > div,
@@ -282,7 +282,7 @@ def run_umap_and_plot(df_norm):
                            x_title=f"UMAP {x_index + 1}", y_title=f"UMAP {y_index + 1}")
     with st.container(key="square-plot-umap"):
         # theme=None: show the figure's own colours (white), not the app theme
-        st.plotly_chart(fig, use_container_width=True, theme=None,
+        st.plotly_chart(fig, width="stretch", theme=None,
                         config=ex.plot_config(UMAP_IMAGE_FILE))
     return fig
 
@@ -679,7 +679,7 @@ if st.session_state["step_1_ok"]:
     if (pretreatment_is_current and dataprep1 == "SpImp"
             and len(st.session_state["df_norm"]) > 0):
         fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
-        st.plotly_chart(fig_spimp, use_container_width=True, theme=None,
+        st.plotly_chart(fig_spimp, width="stretch", theme=None,
                         config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
 
 
@@ -785,7 +785,7 @@ if clusters_are_current:
             colour_title=current_label_column(),
         )
     with st.container(key="square-plot-final"):
-        st.plotly_chart(fig_hdbscan, use_container_width=True, config=ex.plot_config(FINAL_IMAGE_FILE))
+        st.plotly_chart(fig_hdbscan, width="stretch", config=ex.plot_config(FINAL_IMAGE_FILE))
 
     # Results table (metadata, HDBSCAN cluster, UMAP coordinates), the
     # report of all settings and the plot images, to download (To-Do 3.7-3.9)
@@ -819,5 +819,7 @@ if clusters_are_current:
             plot_images.insert(0, ("UMAP plot", UMAP_IMAGE_FILE, fig_umap))
         st.write(f"Plot images ({ex.IMAGE_SIZE_PX} x {ex.IMAGE_SIZE_PX} px), "
                  "as first shown on the screen:")
-        components.html(ex.image_buttons_html(plot_images),
-                        height=ex.image_buttons_height(len(plot_images)))
+        # The page comes from the app itself (no user HTML), and it must reach
+        # the app page to use its plotly.js, so st.iframe fits here
+        st.iframe(ex.image_buttons_html(plot_images),
+                  height=ex.image_buttons_height(len(plot_images)))

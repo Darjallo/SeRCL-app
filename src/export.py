@@ -241,7 +241,7 @@ def image_buttons_html(plots, size=IMAGE_SIZE_PX):
         size (int): Width and height of the images in pixels.
 
     Returns:
-        str: A small HTML page for st.components.v1.html.
+        str: A small HTML page for st.iframe.
     """
     rows = []
     for index, (label, _, _) in enumerate(plots):
@@ -301,10 +301,16 @@ function matchAppStyle() {
     const reference = page.querySelector('[data-testid="stDownloadButton"] button');
     if (!reference) return;
     const style = window.parent.getComputedStyle(reference);
+    // The text sits in an inner element with its own (smaller) font
+    const label = reference.querySelector("p") || reference;
+    const labelStyle = window.parent.getComputedStyle(label);
     for (const button of document.querySelectorAll("button")) {
       for (const name of ["color", "backgroundColor", "borderColor",
-                          "borderRadius", "fontFamily", "fontSize"]) {
+                          "borderRadius", "minHeight", "padding"]) {
         button.style[name] = style[name];
+      }
+      for (const name of ["fontFamily", "fontSize", "lineHeight"]) {
+        button.style[name] = labelStyle[name];
       }
     }
   } catch (error) { /* keep the default look */ }

@@ -383,8 +383,13 @@ def apply_umap(vals, neigh, min_dist, ncomp, m, seed=None):
     Returns:
         np.ndarray: The embedding, one row per sample, ncomp columns.
     """
+    # compatibility_layout=True keeps UMAP's long-standing (0.5.x) layout
+    # method. umap-learn 0.6 announces that a future version will switch to
+    # a new method that gives different maps; fixing it here keeps the maps
+    # the same when umap-learn is upgraded.
     reducer = umap.UMAP(n_neighbors=neigh, min_dist=min_dist,
-                        n_components=ncomp, metric=m, random_state=seed)
+                        n_components=ncomp, metric=m, random_state=seed,
+                        compatibility_layout=True)
     embedding = reducer.fit_transform(vals)
     return embedding  # ndarray
 
@@ -418,5 +423,9 @@ def run_hdbscan(values, min_cluster_size=5, min_samples=5, epsilon=0.5,
         cluster_selection_epsilon=float(epsilon),
         cluster_selection_method=str(method),
         allow_single_cluster=bool(allow_single_cluster),
+        # Never change the UMAP coordinates passed in (scikit-learn's default
+        # becomes copy=True in version 1.10; set here so it does not depend
+        # on the version)
+        copy=True,
     ).fit(values)
     return hdb.labels_, hdb.probabilities_

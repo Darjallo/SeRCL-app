@@ -54,8 +54,9 @@ def load_reference(name):
         pd.DataFrame: The table saved by make_reference_data.py.
     """
     path = pipeline.REFERENCE_DIR / f"{name}.csv"
-    # "round_trip" reads the numbers back exactly as they were written
-    return pd.read_csv(path, float_precision="round_trip")
+    # pandas 3 reads the numbers back exactly as they were written (its
+    # old float_precision="round_trip" option is now the default)
+    return pd.read_csv(path)
 
 
 @pytest.mark.parametrize("step", STEPS)

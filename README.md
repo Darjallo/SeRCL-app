@@ -63,11 +63,11 @@ for the installation, but not for using the app afterwards.
    cd "C:\Users\<your name>\Documents\SeRCl"
    ```
 
-5. **Create a separate Python environment for SeRCl** (Python 3.12) and
+5. **Create a separate Python environment for SeRCl** (Python 3.14) and
    switch to it:
 
    ```
-   conda create -n sercl python=3.12 -y
+   conda create -n sercl -c conda-forge python=3.14 -y
    conda activate sercl
    ```
 
@@ -152,7 +152,7 @@ the settings of a step.
      overall structure (at least 2).
    - *Distance*: how tightly points may be packed together.
    - *Number of components*: at least 2, at most the number of samples
-     minus 2 (UMAP needs this to start). Above the UMAP plot and the final
+     minus 2. Above the UMAP plot and the final
      plot you choose which dimension is shown on the x and on the y axis
      (UMAP 1, UMAP 2, ...); the axis titles say which one is shown.
    - *Metric*: how distances between samples are measured: euclidean
@@ -261,7 +261,15 @@ how many groups to expect, and marks samples that fit no group as noise.
   write the seed down, or type a previous one to reproduce a figure.
 - **Package versions.** `requirements.txt` fixes the exact version of every
   package. Different versions or operating systems can still give slightly
-  different UMAP maps for the same seed.
+  different UMAP maps for the same seed. The report of all settings lists
+  the versions used.
+- **Upgrade of November 2026.** The app moved from Python 3.12 (umap-learn
+  0.5.7) to Python 3.14 (umap-learn 0.6.0, scikit-learn 1.9, pandas 3).
+  The pretreatment results are identical; UMAP maps for the same seed
+  differ slightly. On the example file the HDBSCAN clusters are the same
+  groups of samples, but their numbers changed (e.g. class 1 is now class
+  0). To reproduce a figure made before, use the earlier version of the
+  app with its own `requirements.txt` (git history).
 
 ---
 
@@ -311,6 +319,16 @@ python -m pytest
 - `test_app.py` runs the app page itself with Streamlit's test tool
   (AppTest), e.g. to check that old results are hidden after a new
   threshold.
+
+### Deploying on Streamlit Community Cloud
+
+On [share.streamlit.io](https://share.streamlit.io): *Create app* → choose
+the GitHub repository, the branch and `main.py` → open **Advanced
+settings** and select **Python 3.14** → *Deploy*. Streamlit installs
+`requirements.txt` itself and updates the app after every push to that
+branch. The Python version can only be chosen when the app is created:
+to change it later, note the app's address, delete the app and deploy it
+again with the same address.
 
 ---
 
