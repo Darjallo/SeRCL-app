@@ -45,6 +45,10 @@ MARKERS_3D = ["circle", "square", "diamond", "cross", "x",
 # Marker size in 3D plots (the 2D plots use 20): 3D markers look bigger
 MARKER_SIZE_3D = 10
 
+# SpImp plot: titles of the two panels and their font size (pixels)
+SPIMP_PANEL_TITLES = ("Before SpImp", "After SpImp")
+SPIMP_PANEL_TITLE_SIZE = 16
+
 # Legend font size by number of entries: (up to this many entries, size).
 # Long legends get a smaller font so they still fit next to the plot, also
 # in saved images; longer ones get LEGEND_FONT_MIN (note 12).
@@ -604,10 +608,11 @@ def spimp_plot(df, df_norm, number):
     y_before = df.iloc[number, :].tolist()
     y_after = df_norm.iloc[number, :].tolist()
 
-    # Panel titles say what is shown (note 4): the left panel is not the
-    # raw data, but the data after row normalisation and threshold
-    fig = make_subplots(rows=1, cols=2, subplot_titles=(
-        "Before SpImp (row-normalised, threshold applied)", "After SpImp"))
+    # Short panel titles; the table and the README say that "before" means
+    # after row normalisation and threshold, not the raw data (note 4)
+    fig = make_subplots(rows=1, cols=2, subplot_titles=SPIMP_PANEL_TITLES)
+    for title in fig.layout.annotations:
+        title.font.size = SPIMP_PANEL_TITLE_SIZE
 
     fig.add_trace(
         go.Scatter(x=x, y=y_before, mode='lines', name='Before SpImp'),
@@ -628,7 +633,9 @@ def spimp_plot(df, df_norm, number):
     # wide as the page; the width of 800 px applies when used elsewhere.)
     fig.update_layout(
         height=400, width=800,
-        title_text="SpImp data processing",
+        # Bold and a little bigger than the panel titles
+        title=dict(text="<b>SpImp data processing</b>",
+                   font=dict(size=SPIMP_PANEL_TITLE_SIZE + 4)),
         showlegend=False,
         margin=dict(t=50, b=30, l=30, r=30),
         # White background and black text, so a saved image looks the same

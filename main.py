@@ -86,6 +86,9 @@ IMAGE_3D_SUFFIX = "_3D"
 UMAP_PLOT_KEY = "square-plot-umap"
 FINAL_PLOT_KEY = "square-plot-final"
 
+# Rows shown at once by a short table (more rows scroll)
+SHORT_TABLE_ROWS = 6
+
 # Start of the keys of the custom colour text boxes (one per group)
 CUSTOM_COLOUR_KEY = "custom_colour_"
 
@@ -96,6 +99,7 @@ DEFAULT_STATES = {
     "main_label": [],
     "labels": [],  # all column names that can be used as labels
     "measurement_start": 2,  # column number where the measurements start
+    "show_measurements": False,  # table under the upload: measurements, not the first rows
     "df_vals_no_filter": pd.DataFrame(),  # measurements only
     "df_vals": pd.DataFrame(),  # after filtering
 
@@ -281,6 +285,15 @@ def compute_umap(scaled, neigh, min_dist, ncomp, metric, seed):
     return ct.apply_umap(scaled, neigh, min_dist, ncomp, metric, seed)
 
 
+def table_height(n_rows):
+    """
+    Height in pixels for st.dataframe to show n_rows rows at once.
+
+    Streamlit draws each row (and the header) 35 px high, plus a 3 px border.
+    """
+    return (n_rows + 1) * 35 + 3
+
+
 IMAGE_TYPES = {".svg": "image/svg+xml", ".png": "image/png"}
 
 
@@ -420,21 +433,24 @@ def plot_image_sections(umap_figures, final_figures):
     # and it must reach the app page to use its plotly.js: st.iframe fits
     height = ex.image_buttons_height(len(plots))
 
-    _, col_2d, col_3d, _ = st.columns([1, 3, 3, 1])
-    # height="stretch": both boxes as tall as the taller one
+    _, col_2d, col_3d, _ = st.columns([1, 5, 5, 1])
+    # height="stretch": both boxes as tall as the taller one. Each caption
+    # has exactly two short lines ("  \n" is a line break), so the plot rows
+    # of both boxes stay level at any window width.
     with col_2d, st.container(border=True, height="stretch"):
         st.markdown(f"**2D images** ({size})")
-        st.caption("With the x and y axes chosen above each plot, as first "
-                   "shown (not zoomed).")
+        st.caption("With the x and y axes chosen above each plot,  \n"
+                   "as first shown (not zoomed).")
         st.iframe(ex.image_buttons_html(images_2d), height=height)
     with col_3d, st.container(border=True, height="stretch"):
         if any_3d:
             st.markdown(f"**3D images** ({size})")
-            st.caption("From the angle shown now. In the .svg, the plot area is "
-                       "a picture (a Plotly limit); legends and text stay sharp.")
+            st.caption("From the angle shown now. In the .svg file,  \n"
+                       "the plot area is a picture (a Plotly limit).")
         else:
             st.markdown(f":gray[**3D images** ({size})]")
-            st.caption("Switch on 3D view above a plot to save it in 3D.")
+            st.caption("Switch on 3D view above a plot  \n"
+                       "to save it in 3D.")
         st.iframe(ex.image_buttons_html(images_3d), height=height)
 
 
@@ -702,16 +718,10 @@ def show_spimp_weight_check(df_data):
 st.markdown(header_html(), unsafe_allow_html=True)
 
 # ______________________________________________________________________________
-# Create two columns for the layout
+# 📌 Step 1: Data upload (file, decimal point or comma), then the column
+# settings, then one table below all of them. Each part uses the page width.
 st.divider()
-col_upl_1, col_upl_2 = st.columns(2)
-with col_upl_1:
-    # 📌 Step 1: Data upload
-
-    # data type German or American
-    # file formats csv, txt, xlsx
-
-    data_type, uploaded_file, submit_button_1 = f.data_upload_form()
+data_type, uploaded_file, submit_button_1 = f.data_upload_form()
 
 if submit_button_1 and uploaded_file:
     result = file_upload(uploaded_file)
@@ -719,29 +729,23 @@ if submit_button_1 and uploaded_file:
         st.session_state['df_raw'] = result
         st.session_state['file_name'] = uploaded_file.name
         st.session_state['data_type'] = data_type
+        st.session_state["show_measurements"] = False  # the new file's first rows
         if len(result.columns) == 1:
-            with col_upl_1:
-                st.error("The file was read as a single column. Check that the "
-                         "columns are separated by tabs, semicolons or commas, and "
-                         "that at least one column with labels or metadata comes "
-                         "before the measurements.")
+            st.error("The file was read as a single column. Check that the "
+                     "columns are separated by tabs, semicolons or commas, and "
+                     "that at least one column with labels or metadata comes "
+                     "before the measurements.")
     else:
         # A plain explanation first; the technical message helps experts
-        with col_upl_1:
-            st.error("The file could not be read. Check that it is an Excel table "
-                     "(.xlsx) or a text table (.csv, .txt), that it is not damaged or "
-                     "password-protected, and that the first row holds the column "
-                     "names.")
-            st.caption(f"Technical details: {result}")
+        st.error("The file could not be read. Check that it is an Excel table "
+                 "(.xlsx) or a text table (.csv, .txt), that it is not damaged or "
+                 "password-protected, and that the first row holds the column "
+                 "names.")
+        st.caption(f"Technical details: {result}")
 
 
 if len(st.session_state['df_raw']) > 0:
-    with col_upl_2:
-        st.success("✅ File successfully uploaded. First 5 rows:")
-        st.write(st.session_state['df_raw'].head())
-
-    with col_upl_1:
-        main_label, labels, metadata, submit_button_1_2 = f.data_metadata_labels(st.session_state['df_raw'])
+    main_label, labels, metadata, submit_button_1_2 = f.data_metadata_labels(st.session_state['df_raw'])
 
     if submit_button_1_2:
         # Check the choices and the measurements first, so a mistake gets a
@@ -760,9 +764,9 @@ if len(st.session_state['df_raw']) > 0:
 
         if problems:
             st.session_state["step_1_ok"] = False  # hide the later steps
-            with col_upl_1:
-                for problem in problems:
-                    st.error(problem)
+            st.session_state["show_measurements"] = False
+            for problem in problems:
+                st.error(problem)
         else:
             st.session_state['main_label'] = main_label
             st.session_state['labels'] = labels
@@ -771,11 +775,17 @@ if len(st.session_state['df_raw']) > 0:
             df_vals = file_vals_labels(df_raw, data_type, labels, metadata)
             st.session_state['df_vals_no_filter'] = df_vals
             st.session_state["step_1_ok"] = True
+            st.session_state["show_measurements"] = True
 
-            with col_upl_2:
-                st.subheader(':blue[Measurements from the file (negative values set to 0):]')
-                st.dataframe(df_vals, key='row_values')
-                st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
+    # One table that updates: the file's first rows until the column
+    # settings are submitted, then the measurements taken from the file
+    if st.session_state["show_measurements"]:
+        st.subheader(':blue[Measurements from the file (negative values set to 0):]')
+        st.dataframe(st.session_state['df_vals_no_filter'], key='measurements_table')
+        st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
+    else:
+        st.success("✅ File successfully uploaded. First 5 rows:")
+        st.write(st.session_state['df_raw'].head())
 
 
 if st.session_state["step_1_ok"]:
@@ -786,16 +796,12 @@ if st.session_state["step_1_ok"]:
     st.caption("Each sample is scaled to a total of 1 (row normalisation), also "
                "at 0 %. Optionally, values below a percentage of each variable's "
                "largest value are then set to 0, and each sample is scaled to 1 again.")
-    col_filter1, col_filter2 = st.columns(2)
-
-    with col_filter1:
-        percent, filter_submit = f.threshold_form()
+    percent, filter_submit = f.threshold_form()
 
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
 
-    with col_filter2:
-        st.subheader(':blue[After normalisation and threshold:]')
-        st.dataframe(st.session_state['df_vals'], key='row_values')
+    st.subheader(':blue[After normalisation and threshold:]')
+    st.dataframe(st.session_state['df_vals'], key='row_values')
 
 # ______________________________________________________________________________
 # 📌 Step 2: First data processing step (SpImp)
@@ -806,10 +812,7 @@ pretreatment_is_current = False
 
 if st.session_state["step_1_ok"]:
     st.divider()
-    col_norm_1, col_norm_2 = st.columns(2)
-
-    with col_norm_1:
-        dataprep1, sample_idx, submit_button_2 = f.data_norm_form(len(st.session_state['df_vals']))
+    dataprep1, sample_idx, submit_button_2 = f.data_norm_form(len(st.session_state['df_vals']))
 
     if submit_button_2:
         st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
@@ -825,29 +828,28 @@ if st.session_state["step_1_ok"]:
 
     pretreatment_is_current = st.session_state["step_2_ok"] and pretreatment_matches_data()
 
-    with col_norm_2:
-        if st.session_state["step_2_ok"] and not pretreatment_is_current:
-            st.info("The filtered data have changed since the pretreatment (new "
-                    "threshold, file or columns). Press Submit under the "
-                    "pretreatment to run it again; the later steps are hidden "
-                    "until then.")
-        if pretreatment_is_current:
-            # Guard against edge-cases where state drops temporarily on cloud instances
-            if st.session_state["df_norm"] is None or (isinstance(st.session_state["df_norm"], pd.DataFrame) and st.session_state["df_norm"].empty):
-                # If it dropped, re-compute it safely out of the button context
-                st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
+    if st.session_state["step_2_ok"] and not pretreatment_is_current:
+        st.info("The filtered data have changed since the pretreatment (new "
+                "threshold, file or columns). Press Submit under the "
+                "pretreatment to run it again; the later steps are hidden "
+                "until then.")
+    if pretreatment_is_current:
+        # Guard against edge-cases where state drops temporarily on cloud instances
+        if st.session_state["df_norm"] is None or (isinstance(st.session_state["df_norm"], pd.DataFrame) and st.session_state["df_norm"].empty):
+            # If it dropped, re-compute it safely out of the button context
+            st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
 
-            if len(st.session_state["df_norm"]) > 0:
-                if dataprep1 == "SpImp":
-                    st.subheader(':blue[Data after SpImp:]')
-                else:
-                    st.subheader(':blue[Data without pretreatment:]')
-                st.dataframe(st.session_state["df_norm"])
+        if len(st.session_state["df_norm"]) > 0:
+            if dataprep1 == "SpImp":
+                st.subheader(':blue[Data after SpImp:]')
+            else:
+                st.subheader(':blue[Data without pretreatment:]')
+            st.dataframe(st.session_state["df_norm"], height=table_height(SHORT_TABLE_ROWS))
 
-                if dataprep1 == "SpImp":
-                    show_spimp_weight_check(st.session_state['df_vals'])
-                else:
-                    st.warning("⚠ Are you sure you want no processing at this step?")
+            if dataprep1 == "SpImp":
+                show_spimp_weight_check(st.session_state['df_vals'])
+            else:
+                st.warning("⚠ Are you sure you want no processing at this step?")
 
     # One sample before and after SpImp: two panels side by side, so the plot
     # uses the full page width (a wide rectangle), below the form and table
@@ -863,10 +865,8 @@ umap_figures = (None, None)
 if pretreatment_is_current:
     # 📌 Step 3: UMAP (dimension reduction)
     st.divider()
-    col_step1_1, col_step1_2 = st.columns(2)
-    with col_step1_1:
-        # The form stores its settings in st.session_state itself
-        submit_button_3_2 = f.umap_params_form()
+    # The form stores its settings in st.session_state itself
+    submit_button_3_2 = f.umap_params_form()
 
     if submit_button_3_2:
         st.session_state["step_3_2_ok"] = True
@@ -881,11 +881,15 @@ if pretreatment_is_current:
         st.session_state["step_3_fig_ok"] = True
 
 
+# Step 4 and the final plot use two rows of two columns:
+#   HDBSCAN parameters       | label and hover choices
+#   3D view and axis choices | custom colours
+col_labels = None  # right of the HDBSCAN parameters
 if pretreatment_is_current and st.session_state["step_3_fig_ok"]:
     # 📌 Step 4: HDBSCAN (clustering) on the UMAP result
     st.divider()
-    col_step2_1, col_step2_2 = st.columns(2)
-    with col_step2_1:
+    col_hdbscan, col_labels = st.columns(2)
+    with col_hdbscan:
         submit_button_4 = f.hdbscan_params_form()
     if submit_button_4 and st.session_state["df_dimred"] is not None:
         cluster_and_store(st.session_state["df_dimred"])
@@ -902,8 +906,9 @@ if pretreatment_is_current and st.session_state["step_4_fig_ok"] and not cluster
             "cluster again.")
 
 if clusters_are_current:
-    col_step2_1, col_step2_2 = st.columns(2)
-    with col_step2_2:
+    if col_labels is None:
+        _, col_labels = st.columns(2)
+    with col_labels:
         label, label_button = f.select_label()
         st.session_state["cluster_label"] = label
         # A numerical label can be shown as a colour scale (To-Do 3.6)
@@ -914,8 +919,12 @@ if clusters_are_current:
                            "one colour per value.")
         hover, hover_button = f.select_hover()
         st.session_state["hover_label"] = hover
+
+    col_axes, col_colours = st.columns(2)
+    with col_axes:
         st.write("UMAP dimensions shown in the plot below:")
         final_axes = f.select_plot_axes("final", st.session_state["df_dimred"].shape[1])
+    with col_colours:
         # Optional: the user can give any group its own colour
         with st.expander(label="Customise colours of the data", expanded=False):
             st.write("define colours here")
@@ -946,18 +955,18 @@ if clusters_are_current:
                       disabled=not st.session_state["custom_group_colors"],
                       help="Forget the custom colours and use the default colours again.")
 
-        # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
-        final_figures = plot_figures(
-            v.clustering_visual, st.session_state["df_dimred"], final_axes,
-            groups=current_groups(),
-            categories=st.session_state["class_categories"],
-            hover_texts=hover_texts(),
-            custom_colours=st.session_state["custom_group_colors"],
-            umap_info=umap_info(),
-            hdbscan_info=hdbscan_info(),
-            colour_values=gradient_values(),
-            colour_title=current_label_column(),
-        )
+    # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
+    final_figures = plot_figures(
+        v.clustering_visual, st.session_state["df_dimred"], final_axes,
+        groups=current_groups(),
+        categories=st.session_state["class_categories"],
+        hover_texts=hover_texts(),
+        custom_colours=st.session_state["custom_group_colors"],
+        umap_info=umap_info(),
+        hdbscan_info=hdbscan_info(),
+        colour_values=gradient_values(),
+        colour_title=current_label_column(),
+    )
     show_plot(final_figures, FINAL_PLOT_KEY, FINAL_IMAGE_FILE)
     if final_axes[2] is not None:
         st.caption(f"Note: 3D plots can draw only {len(v.MARKERS_3D)} marker shapes "

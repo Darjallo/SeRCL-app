@@ -22,13 +22,14 @@ def data_upload_form():
     """
     with st.form("data_upload_form"):
         st.write("### Upload and configure your data")
-        # "  \n" is a line break in Markdown (written out, so editors that
-        # remove spaces at line ends cannot lose it)
-        st.info("✅ Accepted file formats: xlsx, csv, txt  \n"
-                "📋 The data must be arranged as a table where the first few "
-                "columns are metadata.  \n"
-                "💡 If the decimal part is separated with a comma, select German "
-                "data type.")
+        # Plain text, one line per hint, each starting with its icon. "  \n"
+        # is a line break in Markdown (written out, so editors that remove
+        # spaces at line ends cannot lose it).
+        st.markdown("✅ Accepted file formats: xlsx, csv, txt  \n"
+                    "📋 The data must be arranged as a table where the first few "
+                    "columns are metadata.  \n"
+                    "💡 If the decimal part is separated with a comma, select "
+                    "German data type.")
         # Data type selection
         data_type = st.radio("Please select data type of your file:",
                              ["American", "German"],
@@ -73,14 +74,15 @@ def data_metadata_labels(df):
         st.session_state["measurement_start"] = st.session_state[START_COLUMN_KEY]
     st.session_state[START_COLUMN_KEY] = min(max(st.session_state["measurement_start"], 2),
                                              len(cols))
-    n = st.number_input('The measurements start from column number ', min_value=2,
-                        max_value=len(cols), step=1, key=START_COLUMN_KEY) - 1
+    # The three choices side by side, so they use the page width; lined up
+    # at the bottom, as a long label can take two lines
+    col_start, col_main, col_more = st.columns(3, vertical_alignment="bottom")
+    n = col_start.number_input('The measurements start from column number ', min_value=2,
+                               max_value=len(cols), step=1, key=START_COLUMN_KEY) - 1
     metadata = cols[:n]
     st.session_state['full_metadata'] = metadata
-    st.write('Columns with labels and/or metadata:')
-    st.write(', '.join(metadata))
     # Let the user select label columns
-    label_main = st.selectbox(
+    label_main = col_main.selectbox(
         "Select the column that shall be used as the main label",
         metadata,
         index=None,
@@ -88,7 +90,7 @@ def data_metadata_labels(df):
     )
 
     # Let the user select label columns
-    labels = st.multiselect(
+    labels = col_more.multiselect(
         "Select column(s) that shall be used as additional labels, groups or unique identifiers",
         metadata,
         []
@@ -97,8 +99,9 @@ def data_metadata_labels(df):
     # Dynamically show metadata as "the rest" of the columns
     metadata_unused = [c for c in metadata if c not in labels and c not in [label_main]]
 
-    st.write("Metadata columns that are not relevant for visual analysis:")
-    st.write(', '.join(metadata_unused))
+    st.write(f"Columns with labels and/or metadata: {', '.join(metadata)}")
+    st.write("Metadata columns that are not relevant for visual analysis: "
+             f"{', '.join(metadata_unused)}")
 
     # Optional: use a form just for final confirmation
     with st.form("confirm_form"):
@@ -151,13 +154,15 @@ def data_norm_form(max_val):
     with st.form("data_normalise_form"):
         st.write("### Normalise Your Data (Pretreatment and Scaling)")
 
+        # Side by side, so the form uses the page width
+        col_action, col_sample = st.columns(2)
         # Select data normalisation algorithm
-        dataprep1 = st.selectbox("Select an action",
-                                 ["None", "SpImp"],
-                                 index=None,  # no option is selected initially
-                                 )
-        sample_idx = st.slider("Select a sample to display",
-                               min_value=0, max_value=max_val-1)
+        dataprep1 = col_action.selectbox("Select an action",
+                                         ["None", "SpImp"],
+                                         index=None,  # no option is selected initially
+                                         )
+        sample_idx = col_sample.slider("Select a sample to display",
+                                       min_value=0, max_value=max_val-1)
 
         # Submit button
         submit_button = st.form_submit_button("Submit")
@@ -257,19 +262,23 @@ def umap_params_form():
     min_neigh, max_neigh, default_neigh = neighbour_slider_range(len(st.session_state['df_vals']))
     with st.form("umap_params"):
         st.write("#### UMAP parameters")
-        neigh = st.slider("Select the number of neighbors",
+        # Two lines, so the form uses the page width: the two sliders, then
+        # components, metric, seed and Submit (lined up at the bottom)
+        col_neigh, col_dist = st.columns(2)
+        col_ncomp, col_metric, col_seed, col_submit = st.columns(4, vertical_alignment="bottom")
+        neigh = col_neigh.slider("Select the number of neighbors",
                           min_value=min_neigh, max_value=max_neigh, value=default_neigh, help="Balances of the local structure versus global structure of the data. \
                         Low values: Focus on the local structure present in the data.\
                         High values: Focus on the larger neighborhoods losing the fine structure.")
         # should be dependent on the data size (up to 1/4)
 
-        min_dist = st.slider("Select the distance",
+        min_dist = col_dist.slider("Select the distance",
                              min_value=0.0, max_value=1.0, value=0.5, help="Controls how closely the points will be represented on the dimensional reduced plot.\
                                  Low values: show more clustered points.\
                                 High values: tend to prevent clusters from forming, preserving the broad topological structure.")
         # controls how tightly UMAP is allowed to pack points together
 
-        ncomp = st.number_input("Number of components (dimensions)",
+        ncomp = col_ncomp.number_input("Number of components (dimensions)",
                                 min_value=MIN_COMPONENTS,
                                 max_value=max_components(len(st.session_state['df_vals'])),
                                 value=2,
@@ -280,9 +289,9 @@ def umap_params_form():
 
         # How distance is computed; see UMAP_METRICS for the list and why
         # other metrics are not offered
-        metric = st.selectbox('Metric', list(UMAP_METRICS), help=metric_help())
+        metric = col_metric.selectbox('Metric', list(UMAP_METRICS), help=metric_help())
 
-        seed = st.number_input("Random seed", min_value=0, max_value=2**32 - 1,
+        seed = col_seed.number_input("Random seed", min_value=0, max_value=2**32 - 1,
                                value=st.session_state["umap_seed"], step=1,
                                help="UMAP starts from random positions. The same seed, data and "
                                     "parameters always give the same plot, so note the seed to "
@@ -294,7 +303,7 @@ def umap_params_form():
         st.session_state["umap_ncomp"] = int(ncomp)
         st.session_state["umap_metric"] = str(metric)
         st.session_state["umap_seed"] = int(seed)
-        submit_button = st.form_submit_button("Submit")
+        submit_button = col_submit.form_submit_button("Submit")
     return submit_button
 
 

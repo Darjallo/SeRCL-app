@@ -140,6 +140,22 @@ def test_umap_and_spimp_plots_have_a_white_background():
         assert fig.layout.font.color == "black"
 
 
+def test_spimp_plot_titles():
+    """
+    The panels say only "Before SpImp" and "After SpImp"; the plot title is
+    bold and a little bigger than the panel titles.
+    """
+    import pandas as pd
+
+    data = pd.DataFrame([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], columns=["a", "b", "c"])
+    fig = v.spimp_plot(data, data / 2, 0)
+    panels = fig.layout.annotations
+
+    assert [panel.text for panel in panels] == ["Before SpImp", "After SpImp"]
+    assert fig.layout.title.text == "<b>SpImp data processing</b>"
+    assert all(fig.layout.title.font.size > panel.font.size for panel in panels)
+
+
 def test_up_to_40_clusters_never_share_a_shape():
     """40 clusters get 40 different marker shapes (note 12); the 41st starts again."""
     markers = v.cluster_markers(list(range(41)))

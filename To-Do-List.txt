@@ -124,6 +124,8 @@ checked against the current code on the test data.
     "After normalisation and threshold", "Data after SpImp"), and
     the SpImp plot panels are "Before SpImp (row-normalised, threshold
     applied)" and "After SpImp" (were "Original" / "Modified").
+    Changed 28 Nov 2026: the panels say only "Before SpImp" and "After
+    SpImp"; the table heading and the README say what "before" means.
   - Code: noise_filter() is now normalise_rows_and_threshold(), the
     form is threshold_form(); the report section is "1. Row
     normalisation and threshold".
@@ -315,6 +317,21 @@ Title and logos
     also while 3D view is on) and "3D images" (plots shown in 3D, from the
     angle shown, file names ending in _3D; greyed out while no plot is
     shown in 3D).
+    Layout (28 Nov 2026): every step uses the page width.
+    - Upload: the file hints are plain text under the heading (no blue
+      box). Start column, main label and additional labels sit side by
+      side. One table below all options: the first rows of the file,
+      replaced by the measurements after the column settings are
+      submitted (before, a second table was added below and disappeared
+      at the next click).
+    - Row normalisation and SpImp: form, then the table below it; the
+      SpImp table shows 6 rows. The SpImp plot title is bold and bigger
+      than the panel titles.
+    - UMAP parameters in two lines (sliders; components, metric, seed,
+      Submit).
+    - HDBSCAN parameters next to the label and hover choices; the 3D
+      switch and axis choices next to "Customise colours".
+    - The 2D and 3D image boxes are wider.
 
 
 4. Other open points found during the clean-up

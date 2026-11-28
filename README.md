@@ -132,7 +132,8 @@ the settings of a step.
 
 1. **Upload and configure your data.** Choose *American* (decimal point) or
    *German* (decimal comma), choose your file, and press Submit. The first
-   rows of your table are shown on the right.
+   rows of your table are shown below the column settings; after the
+   column settings are submitted, the same table shows the measurements.
 2. **Columns.** Enter *The measurements start from column number*, pick the
    column with the **main label** (e.g. group), optionally more label
    columns, and press Submit. The start column is kept when you load the

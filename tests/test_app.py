@@ -160,6 +160,38 @@ def test_start_column_is_kept_for_the_next_file(uploaded):
     assert not uploaded.exception
 
 
+FIRST_ROWS = "File successfully uploaded. First 5 rows"
+MEASUREMENTS = "Measurements from the file"
+
+
+def upload_table_shows(at):
+    """Which table is under the upload: "first rows" or "measurements"."""
+    first_rows = any(FIRST_ROWS in box.value for box in at.success)
+    measurements = any(MEASUREMENTS in header.value for header in at.subheader)
+    assert first_rows != measurements   # always exactly one of them
+    return "first rows" if first_rows else "measurements"
+
+
+def test_one_table_under_the_upload_updates(uploaded):
+    """
+    Under the upload there is one table: the file's first rows, replaced by
+    the measurements once the column settings are submitted. It stays until
+    a new file is uploaded (before, a second table was added below the first
+    one, and it disappeared at the next click).
+    """
+    assert upload_table_shows(uploaded) == "first rows"
+
+    uploaded.number_input(key=START_COLUMN).set_value(4).run()
+    widget(uploaded.selectbox, MAIN_LABEL).set_value("Group")
+    submit(uploaded, "confirm_form")
+    assert upload_table_shows(uploaded) == "measurements"
+
+    widget(uploaded.slider, f.THRESHOLD_LABEL).set_value(10)
+    submit(uploaded, "threshold")   # any other click
+    assert not uploaded.exception
+    assert upload_table_shows(uploaded) == "measurements"
+
+
 def test_too_few_samples_give_a_message_not_a_crash(uploaded):
     """UMAP needs at least 4 samples: a table with 3 gets a message at once."""
     uploaded.session_state["df_raw"] = raw_table().head(3)
