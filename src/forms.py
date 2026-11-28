@@ -21,7 +21,7 @@ def data_upload_form():
         Streamlit upload or None; submit_button is True when pressed.
     """
     with st.form("data_upload_form"):
-        st.write("### Upload and configure your data")
+        st.write("### Data Upload and Metadata Configuration")
         # Plain text, one line per hint, each starting with its icon. "  \n"
         # is a line break in Markdown (written out, so editors that remove
         # spaces at line ends cannot lose it).
@@ -131,42 +131,47 @@ def threshold_form():
             help="Each sample is first scaled to a total of 1 (row normalisation; "
                  "this also happens at 0 %). Then, in each variable, values below "
                  "this percentage of that variable's largest value in any sample "
-                 "are set to 0, and each sample is scaled to 1 again. This is not "
-                 "a noise level of each sample: a real but small signal is set to "
-                 "0 if it is below X % of the largest value of that variable in "
-                 "another sample. 0 % sets no value to 0.")
+                 "are set to 0, and each sample is scaled to 1 again.")
         submit_button = st.form_submit_button("Submit")
     return percent, submit_button
 
 
-# 2 data normalisation form
-def data_norm_form(max_val):
-    """
-    Let the user choose the pretreatment (SpImp or none) and a sample to plot.
+# 2 feature selection (SpImp)
+# The SpImp formula (LaTeX), shown when SpImp is chosen; see README section 5
+SPIMP_FORMULA = (r"\text{SpImp}_{ij} = \left( \frac{x_{ij}}{\text{SF}_i} \right) "
+                 r"\times \log_{10}\left(\frac{N + 1}{nt_j + 1}\right)")
+SPIMP_SYMBOLS = (r"$x_{ij}$: value of sample $i$ at variable $j$; "
+                 r"$\text{SF}_i$: sum of all values of sample $i$; "
+                 r"$N$: number of samples; "
+                 r"$nt_j$: number of samples with a value above 0 at variable $j$.")
 
-    Args:
-        max_val (int): Number of samples; the sample slider goes up to max_val - 1.
+
+def data_norm_form():
+    """
+    Let the user choose the feature selection (SpImp or none).
+
+    The choice sits outside the Submit form, so the SpImp formula appears
+    beside it as soon as SpImp is chosen; the data are only processed when
+    Submit is pressed.
 
     Returns:
-        tuple: (dataprep1, sample_idx, submit_button). dataprep1 is "None",
-        "SpImp" or None (nothing chosen yet); sample_idx is the row to plot.
+        tuple: (dataprep1, submit_button). dataprep1 is "None", "SpImp" or
+        None (nothing chosen yet); submit_button is True when pressed.
     """
-    with st.form("data_normalise_form"):
-        st.write("### Normalise Your Data (Pretreatment and Scaling)")
-
-        # Side by side, so the form uses the page width
-        col_action, col_sample = st.columns(2)
-        # Select data normalisation algorithm
+    with st.container(border=True):
+        st.write("### Feature Selection")
+        col_action, col_formula = st.columns(2)
         dataprep1 = col_action.selectbox("Select an action",
                                          ["None", "SpImp"],
                                          index=None,  # no option is selected initially
                                          )
-        sample_idx = col_sample.slider("Select a sample to display",
-                                       min_value=0, max_value=max_val-1)
-
-        # Submit button
-        submit_button = st.form_submit_button("Submit")
-    return dataprep1, sample_idx, submit_button
+        if dataprep1 == "SpImp":
+            with col_formula:
+                st.latex(SPIMP_FORMULA)
+                st.caption(SPIMP_SYMBOLS)
+        with st.form("data_normalise_form", border=False):
+            submit_button = st.form_submit_button("Submit")
+    return dataprep1, submit_button
 
 
 # Smallest number of neighbours and components UMAP accepts in this app
@@ -261,7 +266,7 @@ def umap_params_form():
     """
     min_neigh, max_neigh, default_neigh = neighbour_slider_range(len(st.session_state['df_vals']))
     with st.form("umap_params"):
-        st.write("#### UMAP parameters")
+        st.write("#### UMAP Parameters")
         # Two lines, so the form uses the page width: the two sliders, then
         # components, metric, seed and Submit (lined up at the bottom)
         col_neigh, col_dist = st.columns(2)
@@ -320,7 +325,7 @@ def hdbscan_params_form():
         bool: True when Submit was pressed.
     """
     with st.form("hdbscan_params"):
-        st.write("#### HDBSCAN parameters")
+        st.write("#### HDBSCAN Parameters")
         min_cluster_size = st.slider("Select the minimum cluster size",
                                      min_value=2, max_value=20,
                                      help="Sets the smallest group of samples for it to be considered a cluster.")
@@ -401,7 +406,7 @@ def select_plot_axes(name, n_components):
         THREE_D_LABEL, key=three_d_key, disabled=not can_show_3d,
         help="Show three UMAP dimensions in a plot you can turn with the mouse."
              if can_show_3d else
-             "Needs at least 3 components (set under UMAP parameters).")
+             "Needs at least 3 components (set under UMAP Parameters).")
 
     options = list(range(n_components))
     axes = ["x", "y", "z"] if three_d else ["x", "y"]

@@ -332,6 +332,17 @@ Title and logos
     - HDBSCAN parameters next to the label and hover choices; the 3D
       switch and axis choices next to "Customise colours".
     - The 2D and 3D image boxes are wider.
+    Titles (28 Nov 2026): "Data Upload and Metadata Configuration",
+    "Uploaded Dataset" (with "Negative values set to 0" in small grey
+    text), "Row Normalisation and Threshold" (new explanation; the help
+    text no longer has the "not a noise level" sentences), "Updated
+    Dataset after Normalisation and Threshold", "Feature Selection",
+    "Updated Dataset after SpImp" ("Dataset without Feature Selection"
+    for None), "SpImp Data Processing", "UMAP Parameters", "HDBSCAN
+    Parameters", "Processed Data and Classification". Feature Selection:
+    the SpImp formula appears next to the choice as soon as SpImp is
+    chosen; the sample slider moved below the SpImp plot (shown only with
+    the plot) and redraws it without Submit.
 
 
 4. Other open points found during the clean-up

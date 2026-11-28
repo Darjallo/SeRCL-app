@@ -152,7 +152,7 @@ def test_spimp_plot_titles():
     panels = fig.layout.annotations
 
     assert [panel.text for panel in panels] == ["Before SpImp", "After SpImp"]
-    assert fig.layout.title.text == "<b>SpImp data processing</b>"
+    assert fig.layout.title.text == "<b>SpImp Data Processing</b>"
     assert all(fig.layout.title.font.size > panel.font.size for panel in panels)
 
 

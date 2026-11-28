@@ -17,7 +17,7 @@ from streamlit.testing.v1 import AppTest
 import src.forms as f
 
 PROJECT = Path(__file__).resolve().parents[1]
-STALE_MESSAGE = "The filtered data have changed since the pretreatment"
+STALE_MESSAGE = "The filtered data have changed since the feature selection"
 
 
 @pytest.fixture
@@ -91,6 +91,43 @@ def test_new_threshold_hides_old_results_until_pretreatment_runs_again(app):
     assert app.session_state["pretreated_data"].equals(app.session_state["df_vals"])
 
 
+SAMPLE_SLIDER = "Select a sample to display"
+
+
+def test_feature_selection_shows_the_formula_and_the_sample_slider(app):
+    """
+    Choosing SpImp shows its formula at once (before Submit). The sample
+    slider only appears with the SpImp plot, after Submit. The table heading
+    names the action applied at Submit, also if the choice is changed later
+    without pressing Submit.
+    """
+    assert not app.get("latex")
+    assert SAMPLE_SLIDER not in [s.label for s in app.slider]
+
+    widget(app.selectbox, "Select an action").set_value("SpImp").run()
+    assert "SpImp" in app.get("latex")[0].proto.body
+    assert SAMPLE_SLIDER not in [s.label for s in app.slider]
+
+    submit(app, "data_normalise_form")
+    assert SAMPLE_SLIDER in [s.label for s in app.slider]
+    assert any("Updated Dataset after SpImp" in h.value for h in app.subheader)
+
+    widget(app.slider, SAMPLE_SLIDER).set_value(3).run()   # redraws, no Submit
+    assert not app.exception
+
+    widget(app.selectbox, "Select an action").set_value("None").run()   # no Submit
+    assert not app.get("latex")
+    assert any("Updated Dataset after SpImp" in h.value for h in app.subheader)
+
+
+def test_threshold_help_has_no_noise_level_note(app):
+    """The threshold's help text (the ⓘ) no longer has the 'not a noise level' sentences."""
+    help_text = widget(app.slider, f.THRESHOLD_LABEL).help
+
+    assert "scaled to 1 again" in help_text
+    assert "noise level" not in help_text and "0 % sets no value" not in help_text
+
+
 # Input checks at the column settings (note 11) ----------------------------
 
 START_COLUMN = "start_column_input"
@@ -161,7 +198,7 @@ def test_start_column_is_kept_for_the_next_file(uploaded):
 
 
 FIRST_ROWS = "File successfully uploaded. First 5 rows"
-MEASUREMENTS = "Measurements from the file"
+MEASUREMENTS = "Uploaded Dataset"
 
 
 def upload_table_shows(at):

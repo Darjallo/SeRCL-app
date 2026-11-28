@@ -89,6 +89,9 @@ FINAL_PLOT_KEY = "square-plot-final"
 # Rows shown at once by a short table (more rows scroll)
 SHORT_TABLE_ROWS = 6
 
+# Key of the slider that picks the sample shown in the SpImp plot
+SPIMP_SAMPLE_KEY = "spimp_sample"
+
 # Start of the keys of the custom colour text boxes (one per group)
 CUSTOM_COLOUR_KEY = "custom_colour_"
 
@@ -780,7 +783,8 @@ if len(st.session_state['df_raw']) > 0:
     # One table that updates: the file's first rows until the column
     # settings are submitted, then the measurements taken from the file
     if st.session_state["show_measurements"]:
-        st.subheader(':blue[Measurements from the file (negative values set to 0):]')
+        st.subheader(':blue[Uploaded Dataset]')
+        st.caption("Negative values set to 0")
         st.dataframe(st.session_state['df_vals_no_filter'], key='measurements_table')
         st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
     else:
@@ -790,17 +794,17 @@ if len(st.session_state['df_raw']) > 0:
 
 if st.session_state["step_1_ok"]:
     st.divider()
-    st.subheader('Row normalisation and optional threshold')
+    st.subheader('Row Normalisation and Threshold')
     # Say what this step really does (note 4): the row normalisation always
-    # happens, also at 0 %, and the threshold is not a noise level
-    st.caption("Each sample is scaled to a total of 1 (row normalisation), also "
-               "at 0 %. Optionally, values below a percentage of each variable's "
-               "largest value are then set to 0, and each sample is scaled to 1 again.")
+    # happens, and the threshold compares each value with the variable's maximum
+    st.caption("Each sample data was normalized to a total sum of 1. Optionally you "
+               "may set to 0 all values that are below the selected % of the maximum "
+               "value of that variable.")
     percent, filter_submit = f.threshold_form()
 
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
 
-    st.subheader(':blue[After normalisation and threshold:]')
+    st.subheader(':blue[Updated Dataset after Normalisation and Threshold]')
     st.dataframe(st.session_state['df_vals'], key='row_values')
 
 # ______________________________________________________________________________
@@ -812,7 +816,7 @@ pretreatment_is_current = False
 
 if st.session_state["step_1_ok"]:
     st.divider()
-    dataprep1, sample_idx, submit_button_2 = f.data_norm_form(len(st.session_state['df_vals']))
+    dataprep1, submit_button_2 = f.data_norm_form()
 
     if submit_button_2:
         st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
@@ -827,37 +831,50 @@ if st.session_state["step_1_ok"]:
         }
 
     pretreatment_is_current = st.session_state["step_2_ok"] and pretreatment_matches_data()
+    # The action applied at the last Submit; the choice above may have been
+    # changed since without pressing Submit
+    applied_action = st.session_state["pretreatment_used"].get("pretreatment")
 
     if st.session_state["step_2_ok"] and not pretreatment_is_current:
-        st.info("The filtered data have changed since the pretreatment (new "
-                "threshold, file or columns). Press Submit under the "
-                "pretreatment to run it again; the later steps are hidden "
+        st.info("The filtered data have changed since the feature selection (new "
+                "threshold, file or columns). Press Submit under Feature "
+                "Selection to run it again; the later steps are hidden "
                 "until then.")
     if pretreatment_is_current:
         # Guard against edge-cases where state drops temporarily on cloud instances
         if st.session_state["df_norm"] is None or (isinstance(st.session_state["df_norm"], pd.DataFrame) and st.session_state["df_norm"].empty):
             # If it dropped, re-compute it safely out of the button context
-            st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], dataprep1)
+            st.session_state["df_norm"] = first_processing(st.session_state['df_vals'], applied_action)
 
         if len(st.session_state["df_norm"]) > 0:
-            if dataprep1 == "SpImp":
-                st.subheader(':blue[Data after SpImp:]')
+            if applied_action == "SpImp":
+                st.subheader(f':blue[Updated Dataset after {applied_action}]')
             else:
-                st.subheader(':blue[Data without pretreatment:]')
+                st.subheader(':blue[Dataset without Feature Selection]')
             st.dataframe(st.session_state["df_norm"], height=table_height(SHORT_TABLE_ROWS))
 
-            if dataprep1 == "SpImp":
+            if applied_action == "SpImp":
                 show_spimp_weight_check(st.session_state['df_vals'])
             else:
                 st.warning("⚠ Are you sure you want no processing at this step?")
 
     # One sample before and after SpImp: two panels side by side, so the plot
-    # uses the full page width (a wide rectangle), below the form and table
-    if (pretreatment_is_current and dataprep1 == "SpImp"
+    # uses the full page width (a wide rectangle). The sample slider sits
+    # below the plot and redraws it at once (no Submit needed); the plot is
+    # drawn into a space reserved above the slider.
+    if (pretreatment_is_current and applied_action == "SpImp"
             and len(st.session_state["df_norm"]) > 0):
-        fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"], sample_idx)
-        st.plotly_chart(fig_spimp, width="stretch", theme=None,
-                        config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
+        spimp_plot_area = st.container()
+        last_sample = len(st.session_state['df_vals']) - 1
+        if st.session_state.get(SPIMP_SAMPLE_KEY, 0) > last_sample:
+            st.session_state[SPIMP_SAMPLE_KEY] = last_sample  # e.g. a smaller file
+        sample_idx = st.slider("Select a sample to display", min_value=0,
+                               max_value=last_sample, key=SPIMP_SAMPLE_KEY)
+        with spimp_plot_area:
+            fig_spimp = v.spimp_plot(st.session_state['df_vals'], st.session_state["df_norm"],
+                                     sample_idx)
+            st.plotly_chart(fig_spimp, width="stretch", theme=None,
+                            config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
 
 
 # The UMAP plot (2D, 3D) once it is drawn, for the image download
@@ -902,7 +919,7 @@ clusters_are_current = (pretreatment_is_current and st.session_state["step_4_fig
                         and clusters_match_data())
 if pretreatment_is_current and st.session_state["step_4_fig_ok"] and not clusters_are_current:
     st.info("The clustering no longer matches the data (the data or the UMAP "
-            "settings have changed). Press Submit under HDBSCAN parameters to "
+            "settings have changed). Press Submit under HDBSCAN Parameters to "
             "cluster again.")
 
 if clusters_are_current:
@@ -977,7 +994,7 @@ if clusters_are_current:
     # Results table (metadata, HDBSCAN cluster, UMAP coordinates), the
     # report of all settings and the plot images, to download (To-Do 3.7-3.9)
     with st.expander(label="Do you wish to display the data after processing and download it?", expanded=False):
-        st.subheader("Projected data and its classification:")
+        st.subheader("Processed Data and Classification")
         final_table = ex.results_table(
             st.session_state["df_raw"][st.session_state["metadata_columns"]],
             st.session_state["class_categories"],

@@ -130,7 +130,7 @@ An example file with 77 synthetic spectra is included:
 Each step appears when the previous one is done. Press **Submit** to apply
 the settings of a step.
 
-1. **Upload and configure your data.** Choose *American* (decimal point) or
+1. **Data Upload and Metadata Configuration.** Choose *American* (decimal point) or
    *German* (decimal comma), choose your file, and press Submit. The first
    rows of your table are shown below the column settings; after the
    column settings are submitted, the same table shows the measurements.
@@ -139,15 +139,17 @@ the settings of a step.
    columns, and press Submit. The start column is kept when you load the
    next file. If the main label is missing or a measurement is not a
    number, a message says what to fix before you can go on.
-3. **Row normalisation and optional threshold.** Each sample is scaled to a
+3. **Row Normalisation and Threshold.** Each sample is scaled to a
    total of 1 (always, also at 0 %). *Set to 0 the values below this % of the
    variable's maximum*: in each variable, values below this percentage of
    that variable's largest value in any sample are set to 0, and each sample
    is scaled to 1 again. This is not a noise level of each sample. Leave it
    at 0 % to keep all values.
-4. **Pretreatment.** Choose **SpImp** (recommended) or None. The plot shows
-   one sample before SpImp (after row normalisation and threshold, not the
-   raw values) and after SpImp; use the slider to look at other samples.
+4. **Feature Selection.** Choose **SpImp** (recommended) or None; with SpImp
+   its formula is shown next to the choice. Press Submit to apply it. The
+   plot shows one sample before SpImp (after row normalisation and
+   threshold, not the raw values) and after SpImp; the slider below the plot
+   shows other samples.
 5. **UMAP** (map of the samples). The settings have help texts (ⓘ):
    - *Number of neighbors*: small values show local detail, large values the
      overall structure (at least 2).

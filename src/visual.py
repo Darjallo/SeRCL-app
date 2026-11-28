@@ -634,7 +634,7 @@ def spimp_plot(df, df_norm, number):
     fig.update_layout(
         height=400, width=800,
         # Bold and a little bigger than the panel titles
-        title=dict(text="<b>SpImp data processing</b>",
+        title=dict(text="<b>SpImp Data Processing</b>",
                    font=dict(size=SPIMP_PANEL_TITLE_SIZE + 4)),
         showlegend=False,
         margin=dict(t=50, b=30, l=30, r=30),
