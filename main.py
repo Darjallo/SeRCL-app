@@ -43,6 +43,13 @@ SQUARE_PLOT_CSS = """
     height: auto !important;  /* Streamlit sets a fixed height of 450 px */
     aspect-ratio: 1 / 1;
 }
+/* The boxes around the chart also get 450 px (Streamlit 1.67); without
+   this, the square chart is cut off and scrolls inside them */
+[class*="st-key-square-plot"] [data-testid="stElementContainer"],
+[class*="st-key-square-plot"] [data-testid="stFullScreenFrame"] {
+    height: auto !important;
+    flex: 0 0 auto !important;
+}
 [class*="st-key-square-plot"] [data-testid="stPlotlyChart"] > div,
 [class*="st-key-square-plot"] .js-plotly-plot {
     width: 100% !important;

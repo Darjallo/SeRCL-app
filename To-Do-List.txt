@@ -301,6 +301,9 @@ Title and logos
   HDBSCAN uses copy=True. Code changes for Streamlit 1.67: width=
   "stretch" instead of use_container_width, st.iframe instead of
   components.html, square-plot CSS needs height: auto.
+  Fixed 28 Nov 2026: Streamlit 1.67 also gives the boxes around a chart
+  a fixed 450 px, so the square plots were cut off and scrolled inside
+  them; the CSS now sets those boxes to auto height too.
 - Streamlit Cloud: deploy the new app with Python 3.14 (Advanced
   settings; see README section 8). The old app's address has the wrong
   name (sircl), so the app is set up again with the correct name.
