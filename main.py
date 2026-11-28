@@ -14,7 +14,9 @@ Created on Wed Sep 25 16:01:27 2024
 @author: Daria Savvateeva
 """
 
+import base64
 import random
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -27,7 +29,18 @@ import src.forms as f
 import src.visual as v
 
 # Must be the first Streamlit command on the page
-st.set_page_config(layout="wide")
+st.set_page_config(page_title="SeRCL", layout="wide")
+
+# The logo: in colour for the light theme, in white for the dark theme
+# (SVG, so it stays sharp on every screen)
+ASSETS_FOLDER = Path(__file__).resolve().parent / "assets"
+LOGO_FILE = ASSETS_FOLDER / "SeRCL_logo.svg"
+LOGO_DARK_FILE = ASSETS_FOLDER / "SeRCL_logo_dark.svg"
+LOGO_WIDTH_PX = 360
+
+# Title below the logo; the bold letters make up the name SeRCL
+TITLE_HTML = ("Pipeline for Feature <b>Se</b>lection, Dimension <b>R</b>eduction "
+              "and <b>Cl</b>ustering")
 
 # The UMAP plot and the final plot are shown as the biggest square that fits
 # both the page width and the screen height (To-Do 3.4). Streamlit does not
@@ -61,9 +74,11 @@ st.markdown(SQUARE_PLOT_CSS, unsafe_allow_html=True)
 
 # File names of the plot images, saved with the camera icon of a plot or
 # the image buttons in the download section (without extension)
-SPIMP_IMAGE_FILE = "SeRCl_SpImp_plot"
-UMAP_IMAGE_FILE = "SeRCl_UMAP_plot"
-FINAL_IMAGE_FILE = "SeRCl_final_plot"
+SPIMP_IMAGE_FILE = "SeRCL_SpImp_plot"
+UMAP_IMAGE_FILE = "SeRCL_UMAP_plot"
+FINAL_IMAGE_FILE = "SeRCL_final_plot"
+# Added to the file name of a 3D image, so it does not replace the 2D one
+IMAGE_3D_SUFFIX = "_3D"
 
 # Keys of the containers around the UMAP and final plots. They start with
 # "square-plot" (see SQUARE_PLOT_CSS); the image buttons use them to find
@@ -266,6 +281,51 @@ def compute_umap(scaled, neigh, min_dist, ncomp, metric, seed):
     return ct.apply_umap(scaled, neigh, min_dist, ncomp, metric, seed)
 
 
+IMAGE_TYPES = {".svg": "image/svg+xml", ".png": "image/png"}
+
+
+@st.cache_data
+def image_data_uri(path):
+    """
+    An image file as text that HTML can show directly (a "data URI"), so
+    the page needs no separate address for the image (cached).
+
+    Args:
+        path (Path): An .svg or .png file.
+
+    Returns:
+        str: E.g. "data:image/svg+xml;base64,..."
+    """
+    path = Path(path)
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{IMAGE_TYPES[path.suffix.lower()]};base64,{data}"
+
+
+def header_html():
+    """
+    The page header: the SeRCL logo, centred, with the title below it.
+
+    The browser shows the white logo when the computer is set to dark mode
+    (Streamlit follows that setting by default) and the colour logo
+    otherwise. Streamlit's own theme check (st.context.theme) can be wrong
+    when the page first loads, so the choice is left to the browser.
+
+    Returns:
+        str: HTML for st.markdown.
+    """
+    return f"""
+<div style="text-align: center;">
+  <picture>
+    <source srcset="{image_data_uri(LOGO_DARK_FILE)}" media="(prefers-color-scheme: dark)">
+    <img src="{image_data_uri(LOGO_FILE)}" alt="SeRCL logo"
+         style="width: min({LOGO_WIDTH_PX}px, 80%); height: auto;">
+  </picture>
+  <h1 style="font-weight: 400; padding-top: 1rem; text-wrap: balance;
+             font-size: clamp(1.75rem, 4vw, 2.75rem);">{TITLE_HTML}</h1>
+</div>
+"""
+
+
 def plot_coordinates(embedding, axes):
     """
     The UMAP coordinates and axis titles of the dimensions chosen for a plot.
@@ -287,6 +347,97 @@ def plot_coordinates(embedding, axes):
     return coordinates
 
 
+def plot_figures(draw, embedding, axes, **settings):
+    """
+    Draw a plot in 2D and, while its 3D view is on, also in 3D.
+
+    The 2D figure uses the x and y axes chosen above the plot, also while
+    the 3D view is shown, so a 2D image can always be saved.
+
+    Args:
+        draw (function): v.dim_red_visual or v.clustering_visual.
+        embedding (np.ndarray): UMAP coordinates, one row per sample.
+        axes (tuple): (x_index, y_index, z_index) from f.select_plot_axes.
+        **settings: The other arguments of draw (groups, colours, ...).
+
+    Returns:
+        tuple: (figure_2d, figure_3d); figure_3d is None while the 3D view
+        is off.
+    """
+    fig_2d = draw(**plot_coordinates(embedding, axes[:2]), **settings)
+    fig_3d = None
+    if axes[2] is not None:
+        fig_3d = draw(**plot_coordinates(embedding, axes), **settings)
+    return fig_2d, fig_3d
+
+
+def show_plot(figures, container_key, image_file, **chart_settings):
+    """
+    Show the 3D figure while the 3D view is on, otherwise the 2D figure.
+
+    Args:
+        figures (tuple): (figure_2d, figure_3d), see plot_figures.
+        container_key (str): Key of the container around the plot.
+        image_file (str): File name for the camera icon, without extension;
+            a 3D plot gets IMAGE_3D_SUFFIX added.
+        **chart_settings: Further arguments of st.plotly_chart.
+    """
+    fig_2d, fig_3d = figures
+    if fig_3d is not None:
+        fig, image_file = fig_3d, image_file + IMAGE_3D_SUFFIX
+    else:
+        fig = fig_2d
+    with st.container(key=container_key):
+        st.plotly_chart(fig, width="stretch", config=ex.plot_config(image_file),
+                        **chart_settings)
+
+
+def plot_image_sections(umap_figures, final_figures):
+    """
+    Buttons that save the plot images, in two boxes side by side, centred:
+    2D images on the left, 3D images on the right.
+
+    The browser makes the images (no extra package on the server). SVG
+    stays sharp at any size (papers, posters); PNG is a normal picture
+    (slides, e-mails). A plot can be saved in 3D while its 3D view is on,
+    from the angle it is shown at (the angle comes from the plot on the
+    page); otherwise its 3D buttons are greyed out.
+
+    Args:
+        umap_figures, final_figures (tuple): (figure_2d, figure_3d) of each
+            plot, see plot_figures; (None, None) if a plot is not drawn.
+    """
+    plots = [("UMAP plot", UMAP_IMAGE_FILE, umap_figures, UMAP_PLOT_KEY),
+             ("Final plot", FINAL_IMAGE_FILE, final_figures, FINAL_PLOT_KEY)]
+    plots = [plot for plot in plots if plot[2][0] is not None]
+    images_2d = [(label, file_name, fig_2d, None)
+                 for label, file_name, (fig_2d, _), _ in plots]
+    images_3d = [(label, file_name + IMAGE_3D_SUFFIX, fig_3d, key)
+                 for label, file_name, (_, fig_3d), key in plots]
+    any_3d = any(fig is not None for _, _, fig, _ in images_3d)
+    size = f"{ex.IMAGE_SIZE_PX} x {ex.IMAGE_SIZE_PX} px"
+    # The page with the buttons comes from the app itself (no user HTML),
+    # and it must reach the app page to use its plotly.js: st.iframe fits
+    height = ex.image_buttons_height(len(plots))
+
+    _, col_2d, col_3d, _ = st.columns([1, 3, 3, 1])
+    # height="stretch": both boxes as tall as the taller one
+    with col_2d, st.container(border=True, height="stretch"):
+        st.markdown(f"**2D images** ({size})")
+        st.caption("With the x and y axes chosen above each plot, as first "
+                   "shown (not zoomed).")
+        st.iframe(ex.image_buttons_html(images_2d), height=height)
+    with col_3d, st.container(border=True, height="stretch"):
+        if any_3d:
+            st.markdown(f"**3D images** ({size})")
+            st.caption("From the angle shown now. In the .svg, the plot area is "
+                       "a picture (a Plotly limit); legends and text stay sharp.")
+        else:
+            st.markdown(f":gray[**3D images** ({size})]")
+            st.caption("Switch on 3D view above a plot to save it in 3D.")
+        st.iframe(ex.image_buttons_html(images_3d), height=height)
+
+
 def run_umap_and_plot(df_norm):
     """
     Scale the data, run UMAP with the current form settings and show the plot.
@@ -298,7 +449,8 @@ def run_umap_and_plot(df_norm):
         df_norm (pd.DataFrame): Data after the pretreatment step (e.g. SpImp).
 
     Returns:
-        plotly.graph_objects.Figure: The UMAP plot, for the image download.
+        tuple: (figure_2d, figure_3d) of the UMAP plot, for the image
+        download; figure_3d is None while the 3D view is off.
     """
     scaled = scale_umap(df_norm)
     embedding = compute_umap(scaled,
@@ -309,16 +461,14 @@ def run_umap_and_plot(df_norm):
                              st.session_state["umap_seed"])
     st.session_state["df_dimred"] = embedding
     axes = f.select_plot_axes("umap", embedding.shape[1])
-    fig = v.dim_red_visual(groups=current_groups(),
+    figures = plot_figures(v.dim_red_visual, embedding, axes,
+                           groups=current_groups(),
                            custom_colours=st.session_state["custom_group_colors"],
                            colour_values=gradient_values(),
-                           colour_title=current_label_column(),
-                           **plot_coordinates(embedding, axes))
-    with st.container(key=UMAP_PLOT_KEY):
-        # theme=None: show the figure's own colours (white), not the app theme
-        st.plotly_chart(fig, width="stretch", theme=None,
-                        config=ex.plot_config(UMAP_IMAGE_FILE))
-    return fig
+                           colour_title=current_label_column())
+    # theme=None: show the figure's own colours (white), not the app theme
+    show_plot(figures, UMAP_PLOT_KEY, UMAP_IMAGE_FILE, theme=None)
+    return figures
 
 
 def current_label_column():
@@ -547,18 +697,9 @@ def show_spimp_weight_check(df_data):
 # _____________________________________________________________________________
 
 
-col_ttl_1, col_ttl_2 = st.columns(2)
-with col_ttl_1:
-    # Title of the app
-    st.title("Graph theory based pipeline for data exploration")
-
-    st.info("""
-    ✅ Accepted file formats: xlsx, csv, txt  
-    📋 The data must be arranged as a table where the first few columns are metadata.  
-    💡 If the decimal part is separated with a comma, select German data type.
-    """)
-with col_ttl_2:
-    st.image("BfR_Logo.png", width=400, )
+# Logo and title, centred at the top of the page (the BfR logo is left out
+# for now)
+st.markdown(header_html(), unsafe_allow_html=True)
 
 # ______________________________________________________________________________
 # Create two columns for the layout
@@ -717,7 +858,8 @@ if st.session_state["step_1_ok"]:
                         config=ex.plot_config(SPIMP_IMAGE_FILE, size=None))
 
 
-fig_umap = None  # the UMAP plot once it is drawn, for the image download
+# The UMAP plot (2D, 3D) once it is drawn, for the image download
+umap_figures = (None, None)
 if pretreatment_is_current:
     # 📌 Step 3: UMAP (dimension reduction)
     st.divider()
@@ -735,7 +877,7 @@ if pretreatment_is_current:
             st.error("The data after pretreatment are all 0, so this UMAP map "
                      "shows no real structure. See the message at the "
                      "pretreatment step above.")
-        fig_umap = run_umap_and_plot(st.session_state["df_norm"])
+        umap_figures = run_umap_and_plot(st.session_state["df_norm"])
         st.session_state["step_3_fig_ok"] = True
 
 
@@ -805,8 +947,8 @@ if clusters_are_current:
                       help="Forget the custom colours and use the default colours again.")
 
         # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
-        fig_hdbscan = v.clustering_visual(
-            **plot_coordinates(st.session_state["df_dimred"], final_axes),
+        final_figures = plot_figures(
+            v.clustering_visual, st.session_state["df_dimred"], final_axes,
             groups=current_groups(),
             categories=st.session_state["class_categories"],
             hover_texts=hover_texts(),
@@ -816,8 +958,7 @@ if clusters_are_current:
             colour_values=gradient_values(),
             colour_title=current_label_column(),
         )
-    with st.container(key=FINAL_PLOT_KEY):
-        st.plotly_chart(fig_hdbscan, width="stretch", config=ex.plot_config(FINAL_IMAGE_FILE))
+    show_plot(final_figures, FINAL_PLOT_KEY, FINAL_IMAGE_FILE)
     if final_axes[2] is not None:
         st.caption(f"Note: 3D plots can draw only {len(v.MARKERS_3D)} marker shapes "
                    f"(a Plotly limit), so with more than {len(v.MARKERS_3D)} clusters "
@@ -839,27 +980,13 @@ if clusters_are_current:
         col_xlsx, col_csv, col_report = st.columns(3)
         col_xlsx.download_button(
             "Results table (.xlsx)", data=ex.to_excel_bytes(final_table),
-            file_name="SeRCl_results.xlsx",
+            file_name="SeRCL_results.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         col_csv.download_button(
             "Results table (.csv)", data=ex.to_csv_bytes(final_table),
-            file_name="SeRCl_results.csv", mime="text/csv")
+            file_name="SeRCL_results.csv", mime="text/csv")
         col_report.download_button(
             "Report of all settings (.txt)", data=analysis_report().encode("utf-8"),
-            file_name="SeRCl_report.txt", mime="text/plain")
+            file_name="SeRCL_report.txt", mime="text/plain")
 
-        # Plot images: the browser makes them (no extra package on the
-        # server). SVG stays sharp at any size (papers, posters); PNG is a
-        # normal picture (slides, e-mails).
-        plot_images = [("Final plot", FINAL_IMAGE_FILE, fig_hdbscan, FINAL_PLOT_KEY)]
-        if fig_umap is not None:
-            plot_images.insert(0, ("UMAP plot", UMAP_IMAGE_FILE, fig_umap, UMAP_PLOT_KEY))
-        st.write(f"Plot images ({ex.IMAGE_SIZE_PX} x {ex.IMAGE_SIZE_PX} px), "
-                 "as first shown on the screen (3D plots: from the angle shown now):")
-        if any(v.is_3d(fig) for _, _, fig, _ in plot_images):
-            st.caption("In a 3D plot's SVG file, the plot area itself is a picture "
-                       "(a Plotly limit); the legends and text stay sharp.")
-        # The page comes from the app itself (no user HTML), and it must reach
-        # the app page to use its plotly.js, so st.iframe fits here
-        st.iframe(ex.image_buttons_html(plot_images),
-                  height=ex.image_buttons_height(len(plot_images)))
+        plot_image_sections(umap_figures, final_figures)

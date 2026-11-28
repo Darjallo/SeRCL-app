@@ -22,6 +22,13 @@ def data_upload_form():
     """
     with st.form("data_upload_form"):
         st.write("### Upload and configure your data")
+        # "  \n" is a line break in Markdown (written out, so editors that
+        # remove spaces at line ends cannot lose it)
+        st.info("✅ Accepted file formats: xlsx, csv, txt  \n"
+                "📋 The data must be arranged as a table where the first few "
+                "columns are metadata.  \n"
+                "💡 If the decimal part is separated with a comma, select German "
+                "data type.")
         # Data type selection
         data_type = st.radio("Please select data type of your file:",
                              ["American", "German"],

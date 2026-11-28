@@ -23,7 +23,7 @@ STALE_MESSAGE = "The filtered data have changed since the pretreatment"
 @pytest.fixture
 def app(monkeypatch):
     """The app after step 1 (measurements loaded), run once."""
-    monkeypatch.chdir(PROJECT)  # main.py loads BfR_Logo.png from the project folder
+    monkeypatch.chdir(PROJECT)  # run from the project folder, as Streamlit does
     rng = np.random.default_rng(0)
     values = pd.DataFrame(rng.random((12, 6)) * (rng.random((12, 6)) > 0.3),
                           columns=[f"v{i}" for i in range(6)])
@@ -52,6 +52,21 @@ def shows_umap_step(at):
 def shows_stale_message(at):
     """True if the page says the pretreatment must be run again."""
     return any(STALE_MESSAGE in info.value for info in at.info)
+
+
+def test_header_shows_the_logo_for_each_theme_and_the_title(app):
+    """
+    The header holds both logos (white for dark mode, colour otherwise) and
+    the title with Se, R and Cl in bold; the BfR logo is not shown (3.10).
+    """
+    header = next(md.value for md in app.markdown if "Pipeline for Feature" in md.value)
+
+    assert ('<source srcset="data:image/svg+xml;base64,' in header
+            and 'media="(prefers-color-scheme: dark)"' in header)
+    assert '<img src="data:image/svg+xml;base64,' in header and 'alt="SeRCL logo"' in header
+    assert ("Pipeline for Feature <b>Se</b>lection, Dimension <b>R</b>eduction "
+            "and <b>Cl</b>ustering") in header
+    assert len(app.get("image")) == 0   # no st.image (the BfR logo was one)
 
 
 def test_new_threshold_hides_old_results_until_pretreatment_runs_again(app):
@@ -192,6 +207,13 @@ def three_d_switches(at):
     return [toggle for toggle in at.toggle if toggle.label == f.THREE_D_LABEL]
 
 
+def image_button_pages(at):
+    """The HTML pages of the 2D and the 3D image buttons, in this order."""
+    pages = [frame.proto.srcdoc for frame in at.get("iframe")]
+    assert len(pages) == 2
+    return pages
+
+
 def test_3d_view_needs_3_components(uploaded):
     """
     With 2 UMAP components the 3D switches are off and greyed out. With 3,
@@ -216,3 +238,25 @@ def test_3d_view_needs_3_components(uploaded):
     charts_3d = [chart for chart in at.get("plotly_chart") if '"scatter3d"' in chart.proto.spec]
     assert len(charts_3d) == 2
     assert any("8 marker shapes" in caption.value for caption in at.caption)
+
+
+def test_image_buttons_offer_2d_always_and_3d_while_shown(uploaded):
+    """
+    Left box: 2D images of both plots, always (also while the 3D view is
+    on). Right box: 3D images, greyed out until a plot is shown in 3D.
+    """
+    at = run_to_final_plot(uploaded)
+    page_2d, page_3d = image_button_pages(at)
+    assert " disabled>" not in page_2d and page_3d.count(" disabled>") == 4
+    assert any(":gray[**3D images**" in md.value for md in at.markdown)
+
+    widget(at.number_input, "Number of components (dimensions)").set_value(3)
+    submit(at, "umap_params")
+    submit(at, "hdbscan_params")
+    at.toggle(key="final_3d").set_value(True).run()   # final plot only
+
+    page_2d, page_3d = image_button_pages(at)
+    assert '"scatter3d"' not in page_2d and " disabled>" not in page_2d
+    assert '"scatter3d"' in page_3d and page_3d.count(" disabled>") == 2   # UMAP row
+    assert '"SeRCL_final_plot_3D"' in page_3d and '"square-plot-final"' in page_3d
+    assert not any(":gray[**3D images**" in md.value for md in at.markdown)

@@ -52,7 +52,7 @@ def results_table(metadata, categories, probabilities, embedding):
     return table
 
 
-def to_excel_bytes(table, sheet_name="SeRCl results"):
+def to_excel_bytes(table, sheet_name="SeRCL results"):
     """
     Turn a table into an Excel (.xlsx) file in memory, ready to download.
 
@@ -175,7 +175,7 @@ def analysis_report(settings, categories, created=None):
     return format_report(sections, created=created)
 
 
-def format_report(sections, title="SeRCl analysis report", created=None):
+def format_report(sections, title="SeRCL analysis report", created=None):
     """
     Write the report as plain text.
 
@@ -227,7 +227,8 @@ def image_buttons_height(n_plots):
 
 def image_buttons_html(plots, size=IMAGE_SIZE_PX):
     """
-    HTML with a button for each plot and image format (SVG and PNG).
+    HTML with one row per plot: its name, then a button per image format
+    (SVG and PNG).
 
     A click saves the image in the browser with plotly.js, which Streamlit
     has already loaded in the page, so the server needs no extra package
@@ -240,24 +241,29 @@ def image_buttons_html(plots, size=IMAGE_SIZE_PX):
 
     Args:
         plots (list[tuple]): (label, file_name, figure, page_key) for each
-            plot, e.g. ("Final plot", "SeRCl_final_plot", fig,
-            "square-plot-final"). The label is the button text; the file
-            name has no extension; page_key is the key of the st.container
-            around the plot in the app (None: not needed).
+            plot, e.g. ("Final plot", "SeRCL_final_plot", fig,
+            "square-plot-final"). The label names the plot; the file name
+            has no extension; figure None greys out the plot's buttons;
+            page_key is the key of the st.container around the plot in the
+            app (None: not needed).
         size (int): Width and height of the images in pixels.
 
     Returns:
         str: A small HTML page for st.iframe.
     """
     rows = []
-    for index, (label, *_) in enumerate(plots):
+    for index, (label, _, figure, _) in enumerate(plots):
+        name = html.escape(label)
+        disabled = " disabled" if figure is None else ""
         buttons = "".join(
-            f'<button type="button" data-plot="{index}" data-format="{image_format}">'
-            f'{html.escape(label)} (.{image_format})</button>'
+            f'<button type="button" data-plot="{index}" data-format="{image_format}"'
+            f' aria-label="{name} (.{image_format})"{disabled}>.{image_format}</button>'
             for image_format in IMAGE_FORMATS)
-        rows.append(f'<div class="row">{buttons}</div>')
+        rows.append(f'<div class="row{disabled}"><span class="name">{name}</span>'
+                    f'{buttons}</div>')
 
-    figures = "[" + ",".join(figure.to_json() for _, _, figure, _ in plots) + "]"
+    figures = "[" + ",".join("null" if figure is None else figure.to_json()
+                             for _, _, figure, _ in plots) + "]"
     file_names = json.dumps([file_name for _, file_name, _, _ in plots])
     page_keys = json.dumps([page_key for *_, page_key in plots])
     return (IMAGE_BUTTONS_TEMPLATE
@@ -276,13 +282,16 @@ IMAGE_BUTTONS_TEMPLATE = """<!doctype html>
 <meta charset="utf-8">
 <style>
   body { margin: 0; font-family: "Source Sans Pro", "Source Sans 3", sans-serif; }
-  .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .name { min-width: 5.5rem; }
+  .row.disabled { opacity: 0.4; }
   button {
     min-height: 2.5rem; padding: 0.25rem 0.75rem; font-size: 1rem;
     border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 0.5rem;
     background: transparent; color: inherit; cursor: pointer;
   }
-  button:hover { border-color: #ff4b4b !important; color: #ff4b4b !important; }
+  button:disabled { cursor: not-allowed; }
+  button:not(:disabled):hover { border-color: #ff4b4b !important; color: #ff4b4b !important; }
   #message { margin: 0; font-size: 0.875rem; }
 </style>
 </head>
@@ -300,6 +309,27 @@ const CAMERA_HINT = "Use the camera icon at the top right of the plot instead.";
 // plotly.js, as loaded by Streamlit in the page around this frame
 function pagePlotly() {
   try { return window.parent.Plotly; } catch (error) { return undefined; }
+}
+
+// The app's font (Source Sans) is loaded in the app page, not in this
+// frame: copy its @font-face rules here, with full web addresses
+function copyAppFonts() {
+  try {
+    const rules = [];
+    for (const sheet of window.parent.document.styleSheets) {
+      let list;
+      try { list = sheet.cssRules; } catch (error) { continue; }
+      const base = sheet.href || window.parent.location.href;
+      for (const rule of list) {
+        if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
+        rules.push(rule.cssText.replace(/url\\(["']?([^"')]+)["']?\\)/g,
+          (match, address) => 'url("' + new URL(address, base).href + '")'));
+      }
+    }
+    const style = document.createElement("style");
+    style.textContent = rules.join("\\n");
+    document.head.appendChild(style);
+  } catch (error) { /* keep the fallback font */ }
 }
 
 // Look like the app's own download buttons (light or dark theme)
@@ -320,6 +350,11 @@ function matchAppStyle() {
       }
       for (const name of ["fontFamily", "fontSize", "lineHeight"]) {
         button.style[name] = labelStyle[name];
+      }
+    }
+    for (const plotName of document.querySelectorAll(".name")) {
+      for (const name of ["fontFamily", "fontSize", "lineHeight"]) {
+        plotName.style[name] = labelStyle[name];
       }
     }
   } catch (error) { /* keep the default look */ }
@@ -364,6 +399,7 @@ function saveImage(button) {
 for (const button of document.querySelectorAll("button")) {
   button.addEventListener("click", () => saveImage(button));
 }
+copyAppFonts();
 matchAppStyle();
 </script>
 </body>

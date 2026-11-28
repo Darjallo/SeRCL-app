@@ -13,7 +13,7 @@ message: >-
   A. Nozella and D. Savvateeva contributed equally to this work.
 type: software
 title: >-
-  SeRCl: a flexible and robust pipeline for NMR chemometric feature
+  SeRCL: a flexible and robust pipeline for NMR chemometric feature
   selection, dimension reduction and clustering
 authors:
   - family-names: Nozella
@@ -48,7 +48,7 @@ authors:
       J.F. Blumenbach Institute of Zoology and Anthropology, University of
       Göttingen, Germany
 abstract: >-
-  SeRCl is an interactive web app for exploring high-dimensional spectral
+  SeRCL is an interactive web app for exploring high-dimensional spectral
   data such as 1H-NMR spectra without programming. It filters noise,
   applies the SpImp (Species Importance) pretreatment, projects the samples
   with UMAP and clusters them with HDBSCAN. The pipeline is unsupervised and

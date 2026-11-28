@@ -1,10 +1,10 @@
-# SeRCl
+# SeRCL
 
 ## A flexible and robust pipeline for NMR chemometric feature selection, dimension reduction and clustering
 
 **Se**lection · **R**eduction · **Cl**ustering
 
-SeRCl is an interactive web app for exploring high-dimensional spectral data,
+SeRCL is an interactive web app for exploring high-dimensional spectral data,
 such as binned ¹H-NMR spectra, **without writing any code**. You upload a
 table, choose a few settings, and get an interactive map of your samples in
 which similar samples lie close together and groups are found automatically.
@@ -35,7 +35,7 @@ Developed at the German Federal Institute for Risk Assessment (BfR).
 
 ## 1. Use it online
 
-The SeRCl pipeline is available as a web app at
+The SeRCL pipeline is available as a web app at
 **https://sircl-analytics.streamlit.app/**. Nothing needs to be installed.
 
 Your data is processed on Streamlit's servers. For confidential data, install
@@ -52,18 +52,18 @@ for the installation, but not for using the app afterwards.
 
 1. **Install Anaconda**, a free Python distribution, from
    <https://www.anaconda.com/download> (default settings are fine).
-2. **Download SeRCl:** on the GitHub page of this project, click the green
+2. **Download SeRCL:** on the GitHub page of this project, click the green
    **Code** button, then **Download ZIP**, and unzip it, e.g. to
-   `Documents\SeRCl`.
+   `Documents\SeRCL`.
 3. **Open "Anaconda Prompt"** (Windows: Start menu; macOS/Linux: open a Terminal).
-4. **Go to the SeRCl folder.** Type `cd`, a space, and the folder path in
+4. **Go to the SeRCL folder.** Type `cd`, a space, and the folder path in
    quotes, then press Enter:
 
    ```
-   cd "C:\Users\<your name>\Documents\SeRCl"
+   cd "C:\Users\<your name>\Documents\SeRCL"
    ```
 
-5. **Create a separate Python environment for SeRCl** (Python 3.14) and
+5. **Create a separate Python environment for SeRCL** (Python 3.14) and
    switch to it:
 
    ```
@@ -71,7 +71,7 @@ for the installation, but not for using the app afterwards.
    conda activate sercl
    ```
 
-6. **Install the packages SeRCl needs** (this downloads several hundred MB):
+6. **Install the packages SeRCL needs** (this downloads several hundred MB):
 
    ```
    python -m pip install -r requirements.txt
@@ -84,7 +84,7 @@ for the installation, but not for using the app afterwards.
 
    ```
    conda activate sercl
-   cd "C:\Users\<your name>\Documents\SeRCl"
+   cd "C:\Users\<your name>\Documents\SeRCL"
    streamlit run main.py
    ```
 
@@ -106,7 +106,7 @@ Arrange your data as **one table with one row per sample**:
 - **First the metadata columns** (sample ID, group, origin, …), at least one.
 - **Then the measurement columns**, one per variable (e.g. NMR bin).
 - **File types:** `.xlsx`, `.csv` or `.txt`. In `.csv` and `.txt` files the
-  columns may be separated by tabs, semicolons or commas; SeRCl detects which.
+  columns may be separated by tabs, semicolons or commas; SeRCL detects which.
   CSV files saved by Excel as *CSV (Trennzeichen-getrennt)* or *CSV UTF-8*
   both work, including ä, ö, ü and ß.
 - **Completely empty rows and columns** (e.g. a blank column between the
@@ -202,11 +202,14 @@ the settings of a step.
      versions), e.g. for a lab notebook or the methods section of a paper.
      Below them, **plot images** of the UMAP plot and the final plot, as
      **.svg** (vector graphic: stays sharp at any size, for papers and
-     posters) or **.png** (normal picture, for slides and e-mails). The
-     images are 1500 x 1500 px, on a white background, showing the plot as
-     first drawn (not zoomed); a 3D plot is saved from the angle you turned
-     it to. In the .svg of a 3D plot, the plot area itself is a picture
-     (a Plotly limit); legends and text stay sharp.
+     posters) or **.png** (normal picture, for slides and e-mails), 1500 x
+     1500 px on a white background, in two boxes:
+     - *2D images*: with the x and y axes chosen above each plot, as first
+       drawn (not zoomed); always available, also while 3D view is on.
+     - *3D images*: for plots shown in *3D view*, from the angle you turned
+       them to (file names end in `_3D`). Greyed out while no plot is shown
+       in 3D. In the .svg of a 3D plot, the plot area itself is a picture
+       (a Plotly limit); legends and text stay sharp.
    - *Camera icon* (top right of each plot): saves the plot as an .svg
      exactly as you see it, including your zoom. All plots have a white
      background, also in the app's dark theme, so the images look the
@@ -295,6 +298,7 @@ More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 
 ```text
 ├── main.py                 # The Streamlit app: page layout and the steps
+├── assets/                 # SeRCL logo (SVG): colour (light theme) and white (dark theme)
 ├── src/
 │   ├── customtools.py      # Calculations: file reading, normalisation and threshold, SpImp, UMAP, HDBSCAN
 │   ├── export.py           # Results table, report of all settings, plot images
@@ -303,7 +307,7 @@ More open points are listed in [`To-Do-List.txt`](To-Do-List.txt).
 ├── tests/                  # Automated tests (see below)
 ├── requirements.txt        # Packages the app needs (exact versions)
 ├── requirements-dev.txt    # Plus tools for development (pytest)
-├── CITATION.cff            # How to cite SeRCl
+├── CITATION.cff            # How to cite SeRCL
 └── To-Do-List.txt          # Open points
 ```
 
@@ -344,7 +348,7 @@ again with the same address.
 A manuscript is in preparation:
 
 > Nozella A.\*, Savvateeva D.\*, Riedl J., Vergara F., Davis A.J.
-> *SeRCl, a flexible and robust pipeline for NMR chemometric feature
+> *SeRCL, a flexible and robust pipeline for NMR chemometric feature
 > selection, dimension reduction and clustering.* (in preparation)
 >
 > \* These two authors contributed equally.

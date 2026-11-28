@@ -1,4 +1,4 @@
-SeRCl dashboard - To-Do list
+SeRCL dashboard - To-Do list
 ============================
 Open points noted during the code clean-up (November 2026).
 
@@ -291,10 +291,30 @@ Export
     app has none; add one with the first release).
 
 Title and logos
-3.10 Dashboard title and logos.             [open - waiting for logo files]
+3.10 Dashboard title and logos.                                    [DONE]
     Today the title is "Graph theory based pipeline for data
-    exploration" with the BfR logo. Change the title to SeRCl and add
+    exploration" with the BfR logo. Change the title to SeRCL and add
     the new logos (files to be sent).
+    DONE (28 Nov 2026): the SeRCL logo is centred at the top, with the
+    title "Pipeline for Feature Selection, Dimension Reduction and
+    Clustering" below it (Se, R and Cl in bold); browser tab "SeRCL".
+    Two SVG logo files in assets/ (sharp on every screen): colour for the
+    light theme, white for the dark theme. The delivered white SVG draws
+    the logo on a black box with a grey frame and a shadow, so the white
+    file is made from the colour SVG instead (same shapes, every fill
+    white; both exactly the same size). The browser picks the logo from
+    the computer's light/dark setting, which Streamlit follows by
+    default; someone who picks a theme by hand in the app's menu still
+    gets the logo of the computer's setting. The BfR logo is left out for
+    now (BfR_Logo.png stays in the project). The name is written SeRCL
+    everywhere (was partly SeRCl), also in the file names of downloads
+    (e.g. SeRCL_results.xlsx). The box with accepted file formats now sits
+    inside the upload box, under its heading.
+    Plot images (28 Nov 2026): two boxes, centred in the download section:
+    "2D images" (x and y axes chosen above each plot; always available,
+    also while 3D view is on) and "3D images" (plots shown in 3D, from the
+    angle shown, file names ending in _3D; greyed out while no plot is
+    shown in 3D).
 
 
 4. Other open points found during the clean-up
