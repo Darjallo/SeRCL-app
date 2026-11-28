@@ -183,3 +183,36 @@ def test_reset_all_colours(uploaded):
     assert not at.exception
     assert at.session_state["custom_group_colors"] == {}
     assert at.text_input(key="custom_colour_A").value == ""
+
+
+# 3D view (note 3) -----------------------------------------------------------
+
+def three_d_switches(at):
+    """The "3D view" switches of the UMAP plot and the final plot."""
+    return [toggle for toggle in at.toggle if toggle.label == f.THREE_D_LABEL]
+
+
+def test_3d_view_needs_3_components(uploaded):
+    """
+    With 2 UMAP components the 3D switches are off and greyed out. With 3,
+    switching them on adds a z axis choice and draws both plots in 3D, with
+    the note about the 8 marker shapes under the final plot.
+    """
+    at = run_to_final_plot(uploaded)
+    switches = three_d_switches(at)
+    assert len(switches) == 2
+    assert all(switch.disabled and not switch.value for switch in switches)
+
+    widget(at.number_input, "Number of components (dimensions)").set_value(3)
+    submit(at, "umap_params")
+    submit(at, "hdbscan_params")
+    for switch in three_d_switches(at):
+        assert not switch.disabled
+        switch.set_value(True)
+    at.run()
+
+    assert not at.exception
+    assert [box.label for box in at.selectbox].count("z axis") == 2
+    charts_3d = [chart for chart in at.get("plotly_chart") if '"scatter3d"' in chart.proto.spec]
+    assert len(charts_3d) == 2
+    assert any("8 marker shapes" in caption.value for caption in at.caption)

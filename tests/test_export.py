@@ -120,23 +120,34 @@ def test_image_buttons_offer_svg_and_png_for_each_plot():
     """One SVG and one PNG button per plot; the page holds each figure and file name."""
     umap_fig = go.Figure(go.Scatter(x=[1, 2], y=[3, 4], name="Köln"))
     final_fig = go.Figure(go.Scatter(x=[5, 6], y=[7, 8], name="class 0"))
-    page = ex.image_buttons_html([("UMAP plot", "SeRCl_UMAP_plot", umap_fig),
-                                  ("Final plot", "SeRCl_final_plot", final_fig)])
+    page = ex.image_buttons_html([("UMAP plot", "SeRCl_UMAP_plot", umap_fig, "square-plot-umap"),
+                                  ("Final plot", "SeRCl_final_plot", final_fig, None)])
 
     for label in ("UMAP plot (.svg)", "UMAP plot (.png)",
                   "Final plot (.svg)", "Final plot (.png)"):
         assert label in page
     assert umap_fig.to_json() in page and final_fig.to_json() in page
     assert '["SeRCl_UMAP_plot", "SeRCl_final_plot"]' in page
+    assert 'const PAGE_KEYS = ["square-plot-umap", null];' in page
     assert "const SIZE = 1500;" in page
-    for placeholder in ("__BUTTONS__", "__FIGURES__", "__FILE_NAMES__", "__SIZE__"):
+    for placeholder in ("__BUTTONS__", "__FIGURES__", "__FILE_NAMES__",
+                        "__PAGE_KEYS__", "__SIZE__"):
         assert placeholder not in page
+
+
+def test_3d_images_use_the_angle_shown_in_the_app():
+    """The page reads the camera of the plot in the app and puts it in the saved figure."""
+    page = ex.image_buttons_html(
+        [("UMAP plot", "SeRCl_UMAP_plot", go.Figure(), "square-plot-umap")])
+
+    assert '".st-key-" + key + " .js-plotly-plot"' in page
+    assert "figure.layout.scene.camera = " in page
 
 
 def test_text_in_a_plot_cannot_break_the_image_buttons():
     """A sample name such as '</script>' must not end the page's script early."""
     fig = go.Figure(go.Scatter(x=[1], y=[1], name="</script><script>alert(1)</script>"))
-    page = ex.image_buttons_html([("Final plot", "SeRCl_final_plot", fig)])
+    page = ex.image_buttons_html([("Final plot", "SeRCl_final_plot", fig, None)])
 
     assert page.count("</script>") == 1   # only the real end of the script
 

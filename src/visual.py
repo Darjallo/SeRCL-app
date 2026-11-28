@@ -37,6 +37,14 @@ FILLED_MARKERS = [
 ]
 PLOTLY_MARKERS = FILLED_MARKERS + [f"{symbol}-open" for symbol in FILLED_MARKERS]
 
+# 3D plots can draw only these 8 marker shapes (a plotly.js limit), so with
+# more than 8 clusters the shapes repeat. The first 3 are the same as in 2D.
+MARKERS_3D = ["circle", "square", "diamond", "cross", "x",
+              "circle-open", "square-open", "diamond-open"]
+
+# Marker size in 3D plots (the 2D plots use 20): 3D markers look bigger
+MARKER_SIZE_3D = 10
+
 # Legend font size by number of entries: (up to this many entries, size).
 # Long legends get a smaller font so they still fit next to the plot, also
 # in saved images; longer ones get LEGEND_FONT_MIN (note 12).
@@ -122,21 +130,23 @@ def group_colours(unique_groups, custom_colours=None):
             for i, group in enumerate(unique_groups)}
 
 
-def cluster_markers(clusters):
+def cluster_markers(clusters, three_d=False):
     """
     Choose a marker shape for each HDBSCAN cluster.
 
-    Up to 40 clusters each get their own shape (see PLOTLY_MARKERS); with
-    more clusters, the shapes are used again from the start.
+    Up to 40 clusters each get their own shape (see PLOTLY_MARKERS), in 3D
+    up to 8 (see MARKERS_3D); with more clusters, the shapes are used again
+    from the start.
 
     Args:
         clusters (list): The cluster labels, in a fixed order (see sorted_clusters).
+        three_d (bool): True for a 3D plot.
 
     Returns:
         dict: {cluster label: Plotly marker symbol}.
     """
-    return {category: PLOTLY_MARKERS[i % len(PLOTLY_MARKERS)]
-            for i, category in enumerate(clusters)}
+    shapes = MARKERS_3D if three_d else PLOTLY_MARKERS
+    return {category: shapes[i % len(shapes)] for i, category in enumerate(clusters)}
 
 
 def legend_font_size(n_entries):
@@ -203,6 +213,54 @@ def square_fig(x, y):
     return x_range, y_range, x_delta, y_delta, x_max, y_max
 
 
+def is_3d(fig):
+    """True if the figure is a 3D plot (see dim_red_visual, clustering_visual)."""
+    return any(trace.type == "scatter3d" for trace in fig.data)
+
+
+def equal_ranges(*coordinates):
+    """
+    Axis ranges of equal length around the points, with 5 % margin.
+
+    The axis with the largest spread sets the length, so in the first view
+    a distance looks the same along every axis (like square_fig, for any
+    number of axes).
+
+    Args:
+        *coordinates (array-like): The point coordinates on each axis.
+
+    Returns:
+        list: One [min, max] range per axis.
+    """
+    middles = [(min(values) + max(values)) / 2 for values in coordinates]
+    half = max((max(values) - min(values)) / 2 for values in coordinates) * 1.05
+    return [[middle - half, middle + half] for middle in middles]
+
+
+def scene_layout(x, y, z, titles):
+    """
+    Layout of a 3D plot ("scene"): three equally long axes with titles.
+
+    Like the 2D plots, the axes show no numbers (UMAP coordinates have no
+    unit). Light grey grid lines help to see the depth.
+
+    Args:
+        x, y, z (array-like): The point coordinates.
+        titles (tuple): Titles of the x, y and z axes, e.g. "UMAP 1".
+
+    Returns:
+        dict: Plotly "scene" settings.
+    """
+    scene = dict(aspectmode="cube")
+    for name, axis_range, title in zip(("xaxis", "yaxis", "zaxis"),
+                                       equal_ranges(x, y, z), titles):
+        scene[name] = dict(range=axis_range, showticklabels=False, zeroline=False,
+                           showbackground=False, showspikes=False,
+                           gridcolor="lightgrey", color="black",
+                           title=dict(text=title, font=dict(size=18, color="black")))
+    return scene
+
+
 def legend_marker_size(n_entries):
     """
     Size of the legend symbols: 20 px, but never larger than the legend
@@ -211,7 +269,7 @@ def legend_marker_size(n_entries):
     return min(20, legend_font_size(n_entries))
 
 
-def add_legend_entry(fig, name, symbol, color, legend="legend", size=20):
+def add_legend_entry(fig, name, symbol, color, legend="legend", size=20, three_d=False):
     """
     Add an entry to a legend of the figure, without drawing a data point.
 
@@ -225,19 +283,25 @@ def add_legend_entry(fig, name, symbol, color, legend="legend", size=20):
         color (str): Marker colour.
         legend (str): Which legend: "legend" (the first) or "legend2".
         size (int): Size of the symbol in pixels.
+        three_d (bool): True for a 3D plot. The entry is then a 3D trace
+            too; a 2D one would add empty 2D axes on top of the 3D plot.
     """
-    fig.add_trace(go.Scatter(
-        x=[None], y=[None],  # no point in the plot itself
+    entry = dict(
         mode='markers',
         marker=dict(color=color, symbol=symbol, size=size),
         name=name,
         legend=legend,
         showlegend=True,
         hoverinfo='skip',
-    ))
+    )
+    # [None]: no point in the plot itself
+    if three_d:
+        fig.add_trace(go.Scatter3d(x=[None], y=[None], z=[None], **entry))
+    else:
+        fig.add_trace(go.Scatter(x=[None], y=[None], **entry))
 
 
-def add_group_legend(fig, unique_groups, colours, legend="legend"):
+def add_group_legend(fig, unique_groups, colours, legend="legend", three_d=False):
     """
     List the known sample groups with their colours in a legend.
 
@@ -246,10 +310,11 @@ def add_group_legend(fig, unique_groups, colours, legend="legend"):
         unique_groups (list): The group names, in legend order.
         colours (dict): The colour of each group (see group_colours).
         legend (str): Which legend: "legend" (the first) or "legend2".
+        three_d (bool): True for a 3D plot.
     """
     size = legend_marker_size(len(unique_groups))
     for group in unique_groups:
-        add_legend_entry(fig, str(group), 'circle', colours[group], legend, size)
+        add_legend_entry(fig, str(group), 'circle', colours[group], legend, size, three_d)
 
 
 def gradient_colour_axis(colour_values, colour_title, font_colour=None):
@@ -275,7 +340,8 @@ def gradient_colour_axis(colour_values, colour_title, font_colour=None):
 
 
 def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
-                   colour_title="", x_title="UMAP 1", y_title="UMAP 2"):
+                   colour_title="", x_title="UMAP 1", y_title="UMAP 2",
+                   z=None, z_title="UMAP 3"):
     """
     Plot the UMAP result, each sample coloured by its group.
 
@@ -288,10 +354,14 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
             ("Colour as gradient") instead of one colour per group.
         colour_title (str): Title of the colour bar.
         x_title, y_title (str): Axis titles, e.g. "UMAP 1" (To-Do 3.3).
+        z (array-like): Optional third UMAP coordinate; if given, the plot
+            is 3D (note 3).
+        z_title (str): Title of the third axis.
 
     Returns:
         go.Figure: The plot.
     """
+    three_d = z is not None
     gradient = colour_values is not None
     unique_groups = sorted_unique(groups)
     colours = group_colours(unique_groups, custom_colours)
@@ -302,20 +372,20 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
         marker_colour = dict(color=list(colour_values), coloraxis="coloraxis")
     else:
         marker_colour = dict(color=[colours[group] for group in groups])
-    fig.add_trace(go.Scatter(
-        x=x,
-        y=y,
+    points = dict(
         mode='markers',
         marker=dict(
             **marker_colour,
             symbol='circle',
-            size=20,
+            size=MARKER_SIZE_3D if three_d else 20,
             opacity=0.6,
         ),
         showlegend=False,  # the legend lists the groups instead
-    ))
-
-    x_range, y_range, _, _, _, _ = square_fig(x, y)
+    )
+    if three_d:
+        fig.add_trace(go.Scatter3d(x=x, y=y, z=z, **points))
+    else:
+        fig.add_trace(go.Scatter(x=x, y=y, **points))
 
     # No fixed size: the app shows the plot as the biggest square that fits
     # the screen (To-Do 3.4). White background and black text, like the
@@ -328,24 +398,72 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
     fig.update_layout(showlegend=True,
                       legend=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                                   font=dict(size=legend_font_size(len(unique_groups)))))
-    # Free zoom (To-Do 3.4): the axes are not locked to each other. The
-    # first view still has equally long ranges on both axes.
-    fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False,
-                     range=x_range, title_text=x_title)
-    fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False,
-                     range=y_range, title_text=y_title)
+    if three_d:
+        fig.update_layout(scene=scene_layout(x, y, z, (x_title, y_title, z_title)))
+    else:
+        # Free zoom (To-Do 3.4): the axes are not locked to each other. The
+        # first view still has equally long ranges on both axes.
+        x_range, y_range, _, _, _, _ = square_fig(x, y)
+        fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False,
+                         range=x_range, title_text=x_title)
+        fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False,
+                         range=y_range, title_text=y_title)
 
     if gradient:
         fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title, "black"))
     else:
-        add_group_legend(fig, unique_groups, colours)
+        add_group_legend(fig, unique_groups, colours, three_d=three_d)
     return fig
+
+
+def add_cluster_points_3d(fig, x, y, z, categories, hover_texts, point_colours,
+                          markers, gradient=False):
+    """
+    Draw the samples of a 3D final plot: one trace per HDBSCAN cluster.
+
+    The 2D plot draws one trace per sample; in 3D each trace is a separate
+    WebGL object, so one per cluster keeps turning the plot smooth, also
+    with thousands of samples.
+
+    Args:
+        fig (go.Figure): The figure to draw in.
+        x, y, z (array-like): The UMAP coordinates of each sample.
+        categories (array-like): The HDBSCAN cluster of each sample (-1 = noise).
+        hover_texts (list): Text shown when the mouse is over each sample.
+        point_colours (list): The colour of each sample: a colour, or its
+            number on the colour scale ("Colour as gradient").
+        markers (dict): {cluster label: marker symbol}, see cluster_markers.
+        gradient (bool): True if point_colours are numbers on the colour scale.
+    """
+    x, y, z, categories = (np.asarray(values) for values in (x, y, z, categories))
+    for category in markers:
+        members = np.flatnonzero(categories == category)
+        colour = dict(color=[point_colours[i] for i in members])
+        if gradient:
+            colour["coloraxis"] = "coloraxis"
+        fig.add_trace(go.Scatter3d(
+            x=x[members], y=y[members], z=z[members],
+            mode='markers',
+            marker=dict(
+                **colour,
+                symbol=markers[category],
+                size=MARKER_SIZE_3D,
+                opacity=0.6,
+                # Noise gets a black border, as in 2D
+                line=dict(color='black', width=2) if category == -1 else {},
+            ),
+            name=cluster_name(category),
+            hovertext=[hover_texts[i] for i in members],
+            hoverinfo='text',
+            showlegend=False,  # the legends list classes and groups instead
+        ))
 
 
 def clustering_visual(x, y, groups, categories, hover_texts,
                       custom_colours=None, umap_info=None, hdbscan_info=None,
                       colour_values=None, colour_title="",
-                      x_title="UMAP 1", y_title="UMAP 2"):
+                      x_title="UMAP 1", y_title="UMAP 2",
+                      z=None, z_title="UMAP 3"):
     """
     Plot the final result: UMAP coordinates, colour = group, shape = HDBSCAN cluster.
 
@@ -362,46 +480,66 @@ def clustering_visual(x, y, groups, categories, hover_texts,
             ("Colour as gradient") instead of one colour per group.
         colour_title (str): Title of the colour bar.
         x_title, y_title (str): Axis titles, e.g. "UMAP 1" (To-Do 3.3).
+        z (array-like): Optional third UMAP coordinate; if given, the plot
+            is 3D (note 3), with at most 8 different marker shapes.
+        z_title (str): Title of the third axis.
 
     Returns:
         go.Figure: The plot.
     """
+    three_d = z is not None
     gradient = colour_values is not None
     unique_groups = sorted_unique(groups)
     colours = group_colours(unique_groups, custom_colours)
     clusters = sorted_clusters(categories)
-    markers = cluster_markers(clusters)
-    if gradient:
-        point_colours = [dict(color=[value], coloraxis="coloraxis") for value in colour_values]
-    else:
-        point_colours = [dict(color=colours[group]) for group in groups]
+    markers = cluster_markers(clusters, three_d)
 
-    noise_border = dict(color='Black', width=2)
     fig = go.Figure()
-    for x_i, y_i, text, point_colour, category in zip(x, y, hover_texts, point_colours, categories):
-        fig.add_trace(go.Scatter(
-            x=[x_i],
-            y=[y_i],
-            mode='markers',
-            marker=dict(
-                **point_colour,
-                symbol=markers[category],
-                size=20,
-                opacity=0.6,
-                line=noise_border if category == -1 else {},
-            ),
-            name=text,
-            hovertext=text,
-            hoverinfo='text',
-            showlegend=False,  # the legends list classes and groups instead
-        ))
+    if three_d:
+        point_colours = list(colour_values) if gradient else [colours[group] for group in groups]
+        add_cluster_points_3d(fig, x, y, z, categories, hover_texts, point_colours,
+                              markers, gradient)
+    else:
+        if gradient:
+            point_colours = [dict(color=[value], coloraxis="coloraxis") for value in colour_values]
+        else:
+            point_colours = [dict(color=colours[group]) for group in groups]
+        noise_border = dict(color='Black', width=2)
+        for x_i, y_i, text, point_colour, category in zip(x, y, hover_texts,
+                                                          point_colours, categories):
+            fig.add_trace(go.Scatter(
+                x=[x_i],
+                y=[y_i],
+                mode='markers',
+                marker=dict(
+                    **point_colour,
+                    symbol=markers[category],
+                    size=20,
+                    opacity=0.6,
+                    line=noise_border if category == -1 else {},
+                ),
+                name=text,
+                hovertext=text,
+                hoverinfo='text',
+                showlegend=False,  # the legends list classes and groups instead
+            ))
+
+    if three_d:
+        fig.update_layout(scene=scene_layout(x, y, z, (x_title, y_title, z_title)))
+    else:
+        fig.update_layout(
+            xaxis_title=dict(text=x_title, font=dict(size=18, color="black")),
+            yaxis_title=dict(text=y_title, font=dict(size=18, color="black")))
+        # Free zoom (To-Do 3.4): the axes are not locked to each other. The
+        # first view still has equally long ranges on both axes.
+        x_range, y_range, _, _, _, _ = square_fig(x, y)
+        fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False, range=x_range)
+        fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, range=y_range)
 
     # Legends and parameter text are placed in pixels around the plot area,
     # not in data coordinates, so they never overlap, whatever the shape of
     # the data.
     fig.update_layout(
-        xaxis_title=dict(text=x_title, font=dict(size=18, color="black")),
-        yaxis_title=dict(text=y_title, font=dict(size=18, color="black")),
         showlegend=True,
         # Left legend: HDBSCAN classes (marker shape)
         legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
@@ -417,20 +555,16 @@ def clustering_visual(x, y, groups, categories, hover_texts,
         plot_bgcolor="white",  # Background color of the plot area
         paper_bgcolor="white",  # Background color of the paper
     )
-    # Free zoom (To-Do 3.4): the axes are not locked to each other. The
-    # first view still has equally long ranges on both axes.
-    x_range, y_range, _, _, _, _ = square_fig(x, y)
-    fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False, range=x_range)
-    fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, range=y_range)
 
     for category in clusters:
         add_legend_entry(fig, cluster_name(category), markers[category], "grey",
-                         legend="legend", size=legend_marker_size(len(clusters)))
+                         legend="legend", size=legend_marker_size(len(clusters)),
+                         three_d=three_d)
 
     if gradient:
         fig.update_layout(coloraxis=gradient_colour_axis(colour_values, colour_title, "black"))
     else:
-        add_group_legend(fig, unique_groups, colours, legend="legend2")
+        add_group_legend(fig, unique_groups, colours, legend="legend2", three_d=three_d)
 
     # One text block per algorithm, below the plot: UMAP on the left half,
     # HDBSCAN on the right half. "<br>" starts a new line.

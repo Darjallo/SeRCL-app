@@ -355,12 +355,18 @@ def select_label():
     return label, submit_button
 
 
+# Plot axes: the switch between a 2D and a 3D plot
+THREE_D_LABEL = "3D view"
+
+
 def select_plot_axes(name, n_components):
     """
-    Let the user choose which UMAP dimension is shown on each axis.
+    Let the user choose 2D or 3D, and which UMAP dimension is on each axis.
 
-    HDBSCAN clusters on all UMAP dimensions, but a plot shows two, so
-    looking at other pairs can show how clusters are separated (To-Do 3.3).
+    HDBSCAN clusters on all UMAP dimensions, but a plot shows two (or
+    three), so looking at other combinations can show how clusters are
+    separated (To-Do 3.3, note 3). The "3D view" switch needs at least
+    3 dimensions; with 2 it is switched off and greyed out.
 
     Args:
         name (str): Which plot this is for, e.g. "umap" or "final"; keeps
@@ -368,19 +374,31 @@ def select_plot_axes(name, n_components):
         n_components (int): Number of UMAP dimensions.
 
     Returns:
-        tuple: (x_index, y_index), 0-based column numbers of the embedding.
+        tuple: (x_index, y_index, z_index), 0-based column numbers of the
+        embedding; z_index is None for a 2D plot.
     """
+    three_d_key = f"{name}_3d"
+    can_show_3d = n_components >= 3
+    if not can_show_3d:
+        st.session_state[three_d_key] = False
+    three_d = st.toggle(
+        THREE_D_LABEL, key=three_d_key, disabled=not can_show_3d,
+        help="Show three UMAP dimensions in a plot you can turn with the mouse."
+             if can_show_3d else
+             "Needs at least 3 components (set under UMAP parameters).")
+
     options = list(range(n_components))
-    col_x, col_y = st.columns(2)
+    axes = ["x", "y", "z"] if three_d else ["x", "y"]
+    columns = st.columns(len(axes))
     # The number of dimensions is part of the key, so the choice starts
-    # again at dimensions 1 and 2 whenever that number changes.
-    x_index = col_x.selectbox("x axis", options, index=0,
-                              format_func=lambda i: f"UMAP {i + 1}",
-                              key=f"{name}_x_axis_{n_components}")
-    y_index = col_y.selectbox("y axis", options, index=1,
-                              format_func=lambda i: f"UMAP {i + 1}",
-                              key=f"{name}_y_axis_{n_components}")
-    return x_index, y_index
+    # again at dimensions 1, 2 (and 3) whenever that number changes.
+    indices = [column.selectbox(f"{axis} axis", options, index=default,
+                                format_func=lambda i: f"UMAP {i + 1}",
+                                key=f"{name}_{axis}_axis_{n_components}")
+               for default, (axis, column) in enumerate(zip(axes, columns))]
+    if not three_d:
+        indices.append(None)
+    return tuple(indices)
 
 
 def select_hover():

@@ -178,3 +178,93 @@ def test_long_legends_get_a_smaller_font():
 def test_legend_symbols_shrink_with_the_font():
     """Legend symbols: 20 px, but not larger than a smaller legend font."""
     assert [v.legend_marker_size(n) for n in (3, 15, 25, 45)] == [20, 18, 14, 12]
+
+
+# 3D plots (note 3) ---------------------------------------------------------
+
+Z = np.array([0.0, 1.0, 4.0, 9.0, 16.0, 25.0])
+
+
+def final_plot_3d(groups=GROUPS, **settings):
+    """Draw the final plot in 3D for the small made-up result."""
+    return v.clustering_visual(
+        x=np.arange(6), y=np.arange(6), z=Z, z_title="UMAP 4",
+        groups=groups, categories=CATEGORIES,
+        hover_texts=[f"S{i}" for i in range(6)], **settings)
+
+
+def sample_points(fig):
+    """The traces of a 3D final plot that hold samples (not legend entries)."""
+    return [trace for trace in fig.data if trace.x[0] is not None]
+
+
+def test_3d_plots_have_only_3d_traces_and_three_equal_named_axes():
+    """
+    A 3D plot holds only 3D traces (a 2D legend entry would put empty 2D
+    axes over it). The three axes are named and equally long.
+    """
+    umap_fig = v.dim_red_visual(np.arange(6), np.arange(6), GROUPS, z=Z, z_title="UMAP 4")
+    for fig in (umap_fig, final_plot_3d()):
+        assert {trace.type for trace in fig.data} == {"scatter3d"}
+        assert v.is_3d(fig)
+        axes = (fig.layout.scene.xaxis, fig.layout.scene.yaxis, fig.layout.scene.zaxis)
+        assert [axis.title.text for axis in axes] == ["UMAP 1", "UMAP 2", "UMAP 4"]
+        assert len({round(axis.range[1] - axis.range[0], 9) for axis in axes}) == 1
+        assert fig.layout.scene.aspectmode == "cube"
+    assert not v.is_3d(final_plot())
+
+
+def test_3d_final_plot_has_one_trace_per_cluster_with_every_sample():
+    """
+    One trace per cluster keeps turning the plot smooth. Together they hold
+    every sample once, at its own coordinates and with its hover text; noise
+    has a black border; the legends are the same as in 2D.
+    """
+    fig = final_plot_3d()
+    points = sample_points(fig)
+
+    assert [trace.name for trace in points] == ["class 0", "class 1", "class 2", "noise"]
+    for trace in points:
+        for x, z, text in zip(trace.x, trace.z, trace.hovertext):
+            assert text == f"S{x}" and z == Z[x]
+    all_texts = sorted(text for trace in points for text in trace.hovertext)
+    assert all_texts == [f"S{i}" for i in range(6)]
+    assert (points[-1].marker.line.color, points[-1].marker.line.width) == ("black", 2)
+    assert legend_names(fig, "legend") == ["class 0", "class 1", "class 2", "noise"]
+    assert legend_names(fig, "legend2") == ["A", "B", "C"]
+
+
+def test_3d_final_plot_colours_belong_to_their_samples():
+    """Group colours and gradient values stay with the right sample in 3D."""
+    colours = v.group_colours(v.sorted_unique(GROUPS))
+    for trace in sample_points(final_plot_3d()):
+        assert list(trace.marker.color) == [colours[GROUPS[int(t[1:])]] for t in trace.hovertext]
+
+    years = [2019, 2020, 2021, 2022, 2023, 2024]
+    fig = final_plot_3d(groups=years, colour_values=years, colour_title="Year")
+    for trace in sample_points(fig):
+        assert list(trace.marker.color) == [years[int(t[1:])] for t in trace.hovertext]
+        assert trace.marker.coloraxis == "coloraxis"
+    assert legend_names(fig, "legend2") == []
+
+
+def test_3d_plots_repeat_the_8_shapes():
+    """
+    3D plots can draw only 8 marker shapes (MARKERS_3D), so the 9th cluster
+    gets the first shape again. The first 3 shapes are the same as in 2D.
+    """
+    markers = v.cluster_markers(list(range(9)), three_d=True)
+
+    assert len({markers[c] for c in range(8)}) == 8
+    assert markers[8] == markers[0]
+    assert v.MARKERS_3D[:3] == v.PLOTLY_MARKERS[:3]
+
+
+def test_3d_shapes_are_ones_plotly_can_draw():
+    """Plotly accepts every shape in MARKERS_3D for 3D plots, but not the 2D-only ones."""
+    import plotly.graph_objects as go
+
+    for symbol in v.MARKERS_3D:
+        go.Scatter3d(marker=dict(symbol=symbol))   # raises ValueError if not allowed
+    with pytest.raises(ValueError):
+        go.Scatter3d(marker=dict(symbol="triangle-up"))

@@ -154,7 +154,9 @@ the settings of a step.
    - *Number of components*: at least 2, at most the number of samples
      minus 2. Above the UMAP plot and the final
      plot you choose which dimension is shown on the x and on the y axis
-     (UMAP 1, UMAP 2, ...); the axis titles say which one is shown.
+     (UMAP 1, UMAP 2, ...); the axis titles say which one is shown. With 3
+     or more components, the *3D view* switch shows three dimensions (a z
+     axis choice appears); turn the plot with the mouse.
    - *Metric*: how distances between samples are measured: euclidean
      (default), manhattan, chebyshev, canberra, cosine or correlation; the
      help text (ⓘ) says when to use each.
@@ -174,7 +176,10 @@ the settings of a step.
    - Every group gets its own colour: up to 10 groups the usual 10
      colours, up to 34 a larger palette, and above 34 colours taken
      evenly from a colour scale. Up to 40 clusters each get their own
-     marker shape (20 filled shapes, then the same as outlines).
+     marker shape (20 filled shapes, then the same as outlines). 3D plots
+     can draw only 8 shapes (a Plotly limit), so in *3D view* clusters
+     share shapes from the 9th cluster on; a note under the final plot
+     says so.
    - Long legends get a smaller font (from 13 entries on). If a legend is
      still too long for the plot in the app, it can be scrolled; the saved
      images show all entries.
@@ -199,7 +204,9 @@ the settings of a step.
      **.svg** (vector graphic: stays sharp at any size, for papers and
      posters) or **.png** (normal picture, for slides and e-mails). The
      images are 1500 x 1500 px, on a white background, showing the plot as
-     first drawn (not zoomed).
+     first drawn (not zoomed); a 3D plot is saved from the angle you turned
+     it to. In the .svg of a 3D plot, the plot area itself is a picture
+     (a Plotly limit); legends and text stay sharp.
    - *Camera icon* (top right of each plot): saves the plot as an .svg
      exactly as you see it, including your zoom. All plots have a white
      background, also in the app's dark theme, so the images look the

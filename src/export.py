@@ -234,31 +234,39 @@ def image_buttons_html(plots, size=IMAGE_SIZE_PX):
     (such as kaleido) and no internet connection. If plotly.js cannot be
     reached, a message points to the camera icon of the plot instead.
 
+    A 2D plot is saved as first shown. A 3D plot is saved from the angle
+    it is shown at in the app (found on the page by page_key), so a view
+    the user turned to is kept.
+
     Args:
-        plots (list[tuple]): (label, file_name, figure) for each plot, e.g.
-            ("Final plot", "SeRCl_final_plot", fig). The label is the
-            button text; the file name has no extension.
+        plots (list[tuple]): (label, file_name, figure, page_key) for each
+            plot, e.g. ("Final plot", "SeRCl_final_plot", fig,
+            "square-plot-final"). The label is the button text; the file
+            name has no extension; page_key is the key of the st.container
+            around the plot in the app (None: not needed).
         size (int): Width and height of the images in pixels.
 
     Returns:
         str: A small HTML page for st.iframe.
     """
     rows = []
-    for index, (label, _, _) in enumerate(plots):
+    for index, (label, *_) in enumerate(plots):
         buttons = "".join(
             f'<button type="button" data-plot="{index}" data-format="{image_format}">'
             f'{html.escape(label)} (.{image_format})</button>'
             for image_format in IMAGE_FORMATS)
         rows.append(f'<div class="row">{buttons}</div>')
 
-    figures = "[" + ",".join(figure.to_json() for _, _, figure in plots) + "]"
-    file_names = json.dumps([file_name for _, file_name, _ in plots])
+    figures = "[" + ",".join(figure.to_json() for _, _, figure, _ in plots) + "]"
+    file_names = json.dumps([file_name for _, file_name, _, _ in plots])
+    page_keys = json.dumps([page_key for *_, page_key in plots])
     return (IMAGE_BUTTONS_TEMPLATE
             .replace("__BUTTONS__", "\n".join(rows))
             # "</" inside a <script> could end it early (e.g. a sample
             # called "</script>"); "<\/" means the same in JavaScript.
             .replace("__FIGURES__", figures.replace("</", "<\\/"))
             .replace("__FILE_NAMES__", file_names.replace("</", "<\\/"))
+            .replace("__PAGE_KEYS__", page_keys.replace("</", "<\\/"))
             .replace("__SIZE__", str(int(size))))
 
 
@@ -284,6 +292,7 @@ __BUTTONS__
 <script>
 const FIGURES = __FIGURES__;
 const FILE_NAMES = __FILE_NAMES__;
+const PAGE_KEYS = __PAGE_KEYS__;
 const SIZE = __SIZE__;
 const message = document.getElementById("message");
 const CAMERA_HINT = "Use the camera icon at the top right of the plot instead.";
@@ -316,6 +325,20 @@ function matchAppStyle() {
   } catch (error) { /* keep the default look */ }
 }
 
+// The viewing angle of a 3D plot as shown in the app now (the user may
+// have turned it); undefined for a 2D plot or if the plot is not found
+function shownCamera(index) {
+  try {
+    const key = PAGE_KEYS[index];
+    if (!key) return undefined;
+    const plot = window.parent.document.querySelector(
+      ".st-key-" + key + " .js-plotly-plot");
+    const scene = plot && plot._fullLayout && plot._fullLayout.scene;
+    if (!scene) return undefined;
+    return scene._scene ? scene._scene.getCamera() : scene.camera;
+  } catch (error) { return undefined; }
+}
+
 function saveImage(button) {
   const plotly = pagePlotly();
   if (!plotly) {
@@ -325,6 +348,10 @@ function saveImage(button) {
   const index = Number(button.dataset.plot);
   // A fresh copy each time: plotly.js adds its own entries to a figure
   const figure = JSON.parse(JSON.stringify(FIGURES[index]));
+  const camera = shownCamera(index);
+  if (camera && figure.layout && figure.layout.scene) {
+    figure.layout.scene.camera = JSON.parse(JSON.stringify(camera));
+  }
   message.textContent = "";
   plotly.downloadImage(figure, {
     format: button.dataset.format, width: SIZE, height: SIZE,

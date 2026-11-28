@@ -159,6 +159,13 @@ UMAP settings and plots
   only the first two, so clusters that are separate in 3D can look mixed.
   Options: a 3D plot when 3 components are chosen; a warning when more
   than 2 (or 3) are used; an upper limit for the number of components.
+  DONE (28 Nov 2026): "3D view" switch above the UMAP and the final plot
+  (from 3 components; any dimension on x, y and z). 3D plots can draw
+  only 8 marker shapes (Plotly), so a note under the final plot says
+  that clusters share shapes from the 9th on. 3D images are saved from
+  the angle shown; their SVG holds the plot area as a picture. The upper
+  limit is samples - 2 (see 4). Still open: a warning when HDBSCAN uses
+  more dimensions than the plot shows.
 - Note 7: the distance (min_dist) starts at 0.5, which tends to blur
   clusters; umap-learn's own default is 0.1 (verified). Changing the
   default changes default results.
@@ -203,8 +210,8 @@ Plots
     (dimension 1..n); the axis titles should say which dimension is
     shown. Linked: note 3 (3D plot, warning, upper limit).
     Done: "x axis" / "y axis" choices (UMAP 1..n) above both plots;
-    the axis titles name the dimension shown. Note 3 (3D plot, warning,
-    upper limit) is still open.
+    the axis titles name the dimension shown. Note 3: 3D view done
+    (28 Nov 2026); the warning is still open.
 3.4 Zoom keeps a fixed ratio instead of a square.                 [DONE]
     Not changed during the clean-up: both plots lock the axes 1:1
     (Plotly "scaleanchor", since the original plot code), so zooming

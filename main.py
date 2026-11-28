@@ -65,6 +65,12 @@ SPIMP_IMAGE_FILE = "SeRCl_SpImp_plot"
 UMAP_IMAGE_FILE = "SeRCl_UMAP_plot"
 FINAL_IMAGE_FILE = "SeRCl_final_plot"
 
+# Keys of the containers around the UMAP and final plots. They start with
+# "square-plot" (see SQUARE_PLOT_CSS); the image buttons use them to find
+# the plots on the page and save a 3D plot from the angle shown.
+UMAP_PLOT_KEY = "square-plot-umap"
+FINAL_PLOT_KEY = "square-plot-final"
+
 # Start of the keys of the custom colour text boxes (one per group)
 CUSTOM_COLOUR_KEY = "custom_colour_"
 
@@ -260,6 +266,27 @@ def compute_umap(scaled, neigh, min_dist, ncomp, metric, seed):
     return ct.apply_umap(scaled, neigh, min_dist, ncomp, metric, seed)
 
 
+def plot_coordinates(embedding, axes):
+    """
+    The UMAP coordinates and axis titles of the dimensions chosen for a plot.
+
+    Args:
+        embedding (np.ndarray): UMAP coordinates, one row per sample.
+        axes (tuple): (x_index, y_index, z_index) from f.select_plot_axes;
+            z_index is None for a 2D plot.
+
+    Returns:
+        dict: x, y (and z) coordinates and x_title, y_title (and z_title),
+        as keyword arguments for v.dim_red_visual and v.clustering_visual.
+    """
+    coordinates = {}
+    for axis, index in zip("xyz", axes):
+        if index is not None:
+            coordinates[axis] = embedding[:, index]
+            coordinates[f"{axis}_title"] = f"UMAP {index + 1}"
+    return coordinates
+
+
 def run_umap_and_plot(df_norm):
     """
     Scale the data, run UMAP with the current form settings and show the plot.
@@ -281,13 +308,13 @@ def run_umap_and_plot(df_norm):
                              st.session_state["umap_metric"],
                              st.session_state["umap_seed"])
     st.session_state["df_dimred"] = embedding
-    x_index, y_index = f.select_plot_axes("umap", embedding.shape[1])
-    fig = v.dim_red_visual(embedding[:, x_index], embedding[:, y_index], current_groups(),
-                           st.session_state["custom_group_colors"],
+    axes = f.select_plot_axes("umap", embedding.shape[1])
+    fig = v.dim_red_visual(groups=current_groups(),
+                           custom_colours=st.session_state["custom_group_colors"],
                            colour_values=gradient_values(),
                            colour_title=current_label_column(),
-                           x_title=f"UMAP {x_index + 1}", y_title=f"UMAP {y_index + 1}")
-    with st.container(key="square-plot-umap"):
+                           **plot_coordinates(embedding, axes))
+    with st.container(key=UMAP_PLOT_KEY):
         # theme=None: show the figure's own colours (white), not the app theme
         st.plotly_chart(fig, width="stretch", theme=None,
                         config=ex.plot_config(UMAP_IMAGE_FILE))
@@ -746,7 +773,7 @@ if clusters_are_current:
         hover, hover_button = f.select_hover()
         st.session_state["hover_label"] = hover
         st.write("UMAP dimensions shown in the plot below:")
-        final_x, final_y = f.select_plot_axes("final", st.session_state["df_dimred"].shape[1])
+        final_axes = f.select_plot_axes("final", st.session_state["df_dimred"].shape[1])
         # Optional: the user can give any group its own colour
         with st.expander(label="Customise colours of the data", expanded=False):
             st.write("define colours here")
@@ -778,10 +805,8 @@ if clusters_are_current:
                       help="Forget the custom colours and use the default colours again.")
 
         # Final plot: UMAP coordinates, colour = group, shape = HDBSCAN cluster
-        vals = st.session_state["df_dimred"]
         fig_hdbscan = v.clustering_visual(
-            vals[:, final_x], vals[:, final_y],
-            x_title=f"UMAP {final_x + 1}", y_title=f"UMAP {final_y + 1}",
+            **plot_coordinates(st.session_state["df_dimred"], final_axes),
             groups=current_groups(),
             categories=st.session_state["class_categories"],
             hover_texts=hover_texts(),
@@ -791,8 +816,13 @@ if clusters_are_current:
             colour_values=gradient_values(),
             colour_title=current_label_column(),
         )
-    with st.container(key="square-plot-final"):
+    with st.container(key=FINAL_PLOT_KEY):
         st.plotly_chart(fig_hdbscan, width="stretch", config=ex.plot_config(FINAL_IMAGE_FILE))
+    if final_axes[2] is not None:
+        st.caption(f"Note: 3D plots can draw only {len(v.MARKERS_3D)} marker shapes "
+                   f"(a Plotly limit), so with more than {len(v.MARKERS_3D)} clusters "
+                   "some clusters share a shape. Switch off 3D view to see up to "
+                   f"{len(v.PLOTLY_MARKERS)} different shapes.")
 
     # Results table (metadata, HDBSCAN cluster, UMAP coordinates), the
     # report of all settings and the plot images, to download (To-Do 3.7-3.9)
@@ -821,11 +851,14 @@ if clusters_are_current:
         # Plot images: the browser makes them (no extra package on the
         # server). SVG stays sharp at any size (papers, posters); PNG is a
         # normal picture (slides, e-mails).
-        plot_images = [("Final plot", FINAL_IMAGE_FILE, fig_hdbscan)]
+        plot_images = [("Final plot", FINAL_IMAGE_FILE, fig_hdbscan, FINAL_PLOT_KEY)]
         if fig_umap is not None:
-            plot_images.insert(0, ("UMAP plot", UMAP_IMAGE_FILE, fig_umap))
+            plot_images.insert(0, ("UMAP plot", UMAP_IMAGE_FILE, fig_umap, UMAP_PLOT_KEY))
         st.write(f"Plot images ({ex.IMAGE_SIZE_PX} x {ex.IMAGE_SIZE_PX} px), "
-                 "as first shown on the screen:")
+                 "as first shown on the screen (3D plots: from the angle shown now):")
+        if any(v.is_3d(fig) for _, _, fig, _ in plot_images):
+            st.caption("In a 3D plot's SVG file, the plot area itself is a picture "
+                       "(a Plotly limit); the legends and text stay sharp.")
         # The page comes from the app itself (no user HTML), and it must reach
         # the app page to use its plotly.js, so st.iframe fits here
         st.iframe(ex.image_buttons_html(plot_images),
