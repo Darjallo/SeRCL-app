@@ -1,376 +1,384 @@
 SeRCL dashboard - To-Do list
 ============================
-Open points noted during the code clean-up (November 2026).
+Updated 30 Nov 2026. Open tasks first, then the tasks already done.
 
-1. StandardScaler cancels the SpImp weights          [discuss with Daria]
-2. Colleague's review notes: what is done, what is open
-3. New requests (26 Nov 2026): bugs, plots, colours, export, title
-4. Other open points found during the clean-up
-
-
-1. StandardScaler cancels the SpImp weights before UMAP   [discuss with Daria]
----------------------------------------------------------------------------
-What happens
-- SpImp multiplies each variable (column) by a weight:
-  log10((N + 1) / (nt_j + 1)).
-- Before UMAP, the app applies StandardScaler: each variable is centred
-  and divided by its own standard deviation. That removes any constant
-  factor on a variable, so the SpImp weight disappears again.
-- What still reaches UMAP from SpImp: variables present in every sample
-  get weight 0 and are therefore removed (17 of 60 in the test data).
-- The row part of SpImp (dividing by the row sum) changes nothing either,
-  because the noise filter already makes every row sum to 1.
-
-Measured (tests/data/example_spectra.txt, app's own functions)
-- UMAP input with vs without the SpImp weights: max difference 2e-15 at
-  0 % noise filter and 3e-15 at 5 % (= computer rounding, i.e. identical).
-
-What the UMAP documentation says (umap-learn.readthedocs.io, Nov 2026)
-- Scaling is NOT required by the UMAP algorithm; the docs treat it as a
-  choice that depends on the data.
-- FAQ "Should I normalise my features?": usually yes, but it depends.
-  Scale features that are roughly independent and in different units
-  (to make them comparable); do not scale per feature when the features
-  have a meaningful relationship to each other.
-- "How to Use UMAP" tutorial: scales the penguin data (measurements in
-  different units: mm and g), but uses the digits images unscaled.
-- "UMAP for Clustering": no scaling advice; the example uses raw data.
-- The docs say nothing about how the metric (euclidean, cosine,
-  correlation, ...) interacts with feature scaling.
-- Note: binned NMR spectra are all in the same unit and neighbouring bins
-  are related, which is closer to the "do not scale per feature" case.
-
-Options
-a) Keep as is and document it in the README/paper. Results unchanged.
-b) Skip StandardScaler after SpImp, or make it optional in the UMAP form.
-   SpImp weights then shape the UMAP plot. Results change.
-c) Use a scaling that keeps (part of) the weights, e.g. mean-centring
-   only or Pareto scaling. Results change.
-Before deciding: compare (a), (b) and (c) on the BfR wine data.
-See also 2b, note 9: data without any zeros become all zeros after SpImp.
+"Note N" is the number of a point in the colleague's review notes
+(Dashboard notes.docx); "To-Do 3.N" is the number a task had in the
+earlier version of this list. Comments in the code use both.
 
 
-2. Colleague's review notes (Dashboard notes.docx, checked 26 Nov 2026)
------------------------------------------------------------------------
-"Note N" = the colleague's numbering. Statements marked "verified" were
-checked against the current code on the test data.
+OPEN TASKS
+==========
 
-2a. Already done during the clean-up
-- Note 2: changing labels or colours re-ran UMAP without a seed, so the
-  final plot showed new positions with the old clusters. Fixed: UMAP
-  seed; UMAP is cached on data and settings only; labels and colours only
-  redraw the plot. (commit 2d9ca71)
-- Note 5, 2nd point: after new UMAP settings, the final plot is hidden
-  with a message until HDBSCAN is run again. (2d9ca71)
-- Note 5, 1st point: after a new threshold (or a new file or columns),
-  UMAP kept using the old SpImp data without any message (verified).
-  Fixed: the SpImp result and all later steps are hidden with a message
-  until the pretreatment is submitted again. Test: tests/test_app.py.
-- Note 5, 3rd point, and note 14: the HDBSCAN-first choice is removed;
-  the app always runs UMAP, then HDBSCAN on the UMAP map. (b3172ef)
-- Note 3 (1 component fails) and note 7 (1 neighbour, small data sets):
-  neighbours and components start at 2; the neighbours slider works for
-  any number of samples. (923d05d)
-- Note 8, missing comma ("correlationhamming"): fixed; haversine and
-  seuclidean removed (both crashed on spectral data). (ef5fdc1)
-- Note 10, column separator: tab, semicolon or comma is detected
-  automatically, including German semicolon files. (ef5fdc1)
-- Note 12, cluster names and order: legend names use the same numbers as
-  the results table ("class 0", "class 1", ..., "noise"); clusters and
-  groups are always in the same order; legends no longer overlap.
-  (55a5226, 2d9ca71)
-- Note 13, colour codes: an invalid colour shows a message instead of
-  breaking the plot (ef5fdc1); changing a colour no longer re-runs UMAP
-  (2d9ca71).
-- Note 9, SpImp turns data without zeros into all zeros (verified):
-  the app now shows an error at the SpImp step and above the UMAP map
-  when this happens, and otherwise says how many variables SpImp removes
-  (weight 0). The underlying question - SpImp needs zeros, real spectra
-  rarely have them - remains part of point 1 and notes 1 and 4.
-- Note 11, input checks (all three verified, then fixed):
-  - Submit without a main label crashed at the UMAP plot (KeyError:
-    None). Now: a message, and the next steps wait.
-  - Text in a measurement column (e.g. start column too early) or an
-    empty cell crashed later ("could not convert string to float",
-    "Input contains NaN"). Now: a message naming the columns, an
-    example value, or the samples with empty cells
-    (customtools.measurement_problems).
-  - The start column went back to 2 when a file with another number
-    of columns was loaded. Now it is kept (limited to the new file).
-  Tests: tests/test_loading.py and tests/test_app.py.
-- Note 6: the min_samples label said "minimum amount of samples in a
-  cluster", but scikit-learn's min_samples is the k of the k-th nearest
-  neighbour used to estimate density. Now: "Select min. samples
-  (neighbours needed for a dense region)" with a help text, and "Min
-  samples (density)" under the final plot.
-- Note 15: the results table had no sample ID or labels. Done with 3.8:
-  the table now starts with all metadata columns.
-- Note 12, legends and colours: colours done with 3.5. Marker shapes:
-  20 clearly different filled shapes, then the same 20 as outlines, so
-  up to 40 clusters never share a shape (was 10; "hexagon2" looked like
-  "hexagon" and was dropped). Long legends: font 24 up to 12 entries,
-  18 up to 20, 14 up to 30, then 12, and the legend symbols shrink with
-  it. Tested with 45 groups: the saved 1500 x 1500 px image shows all
-  45; in the app the legend scrolls.
-- Note 13: "Reset all colours" button in "Customise colours of the
-  data", and the colours set are listed there. Changing a colour still
-  re-runs the page (no form), but UMAP is not recomputed.
-- Note 4, wording (no change in results):
-  - The threshold is now called "Set to 0 the values below this % of
-    the variable's maximum", with a help text saying it is not a
-    noise level; the step is "Row normalisation and optional
-    threshold" and says that each sample is always scaled to 1.
-  - The tables say what they show ("Measurements from the file",
-    "After normalisation and threshold", "Data after SpImp"), and
-    the SpImp plot panels are "Before SpImp (row-normalised, threshold
-    applied)" and "After SpImp" (were "Original" / "Modified").
-    Changed 28 Nov 2026: the panels say only "Before SpImp" and "After
-    SpImp"; the table heading and the README say what "before" means.
-  - Code: noise_filter() is now normalise_rows_and_threshold(), the
-    form is threshold_form(); the report section is "1. Row
-    normalisation and threshold".
-- Note 8, metric list: now euclidean (default), manhattan, chebyshev,
-  canberra, cosine and correlation, with a note on each in the help
-  text. Removed: the binary metrics (after StandardScaler almost no
-  value is 0), braycurtis (needs non-negative data), wminkowski (needs
-  weights), mahalanobis (failed on the colleague's data), minkowski
-  (without a power p it gave exactly the same map as euclidean,
-  tested). seuclidean stays out: it still crashes after SpImp
-  (division by zero, tested). Every offered metric is tested on the
-  example file (tests/test_forms.py). Results with these metrics are
-  unchanged.
+1. Deploy on Streamlit Cloud with Python 3.14
+   Deploy the new app with Python 3.14 (Advanced settings; see README
+   section 8). The old app's address has the wrong name (sircl), so the
+   app is set up again with the correct name. Needs the branch pushed
+   first.
 
-2b. Still open
+2. App version number in the report
+    The report of all settings has no app version number (the app has
+    none); add one with the first release.
 
-Pre-processing: make every step visible and a real choice
-- Notes 1 and 4: the "noise filter" always divides each sample by its
-  row sum, even at 0 %, although the step is called "Optional"; there is
-  no way to analyse the data without this normalisation. Suggestion:
-  make it a separate, explicit choice ("None" / "Divide by row sum"), or
-  apply it only when the threshold is above 0 %.
-  Note: with SpImp this makes no difference (SpImp divides by the row sum
-  itself; tested), but it does with pretreatment "None", and it changes
-  which values the threshold removes. Changes results with "None".
-- Note 4, optional: a per-sample noise option (e.g. values below X % of
-  the sample's own maximum, or below a noise level measured in a
-  signal-free region). Changes results; discuss with Daria. (The
-  wording part of note 4 is done, see 2a.)
-
-UMAP settings and plots
-- Note 3: HDBSCAN clusters on all UMAP components, but the plots show
-  only the first two, so clusters that are separate in 3D can look mixed.
-  Options: a 3D plot when 3 components are chosen; a warning when more
-  than 2 (or 3) are used; an upper limit for the number of components.
-  DONE (28 Nov 2026): "3D view" switch above the UMAP and the final plot
-  (from 3 components; any dimension on x, y and z). 3D plots can draw
-  only 8 marker shapes (Plotly), so a note under the final plot says
-  that clusters share shapes from the 9th on. 3D images are saved from
-  the angle shown; their SVG holds the plot area as a picture. The upper
-  limit is samples - 2 (see 4). Still open: a warning when HDBSCAN uses
-  more dimensions than the plot shows.
-- Note 7: the distance (min_dist) starts at 0.5, which tends to blur
-  clusters; umap-learn's own default is 0.1 (verified). Changing the
-  default changes default results.
-
-Metrics (note 8)
-- Longer term: offer metrics that fit the chosen normalisation and
-  scaling (Bray-Curtis or binary metrics only make sense on unscaled
-  data, where 0 means "no signal"). Linked to point 1. (The list
-  itself is cleaned up, see 2a.)
-
-HDBSCAN and cluster quality
-- Last line of the notes: add a cluster quality score, e.g. the
-  silhouette score (computed on the UMAP map, without noise points).
-  NB: the silhouette score favours round clusters; for HDBSCAN a
-  density-based score (DBCV) may fit better. Optionally show the
-  agreement with known labels (e.g. adjusted Rand index).
+3. Move numpy up again (after a scikit-learn fix)
+   numpy is pinned to 2.3.5: with numpy 2.4 or newer, scikit-learn
+   1.9.1's HDBSCAN crashes when cluster_selection_epsilon is above 0
+   (done task 48). When a new scikit-learn is out, check its release notes
+   for a fix of HDBSCAN's epsilon step (_tree.pyx, traverse_upwards), then
+   try the newer numpy: tests/test_hdbscan.py must pass.
 
 
-3. New requests (26 Nov 2026)
------------------------------
-Status checked on 26 Nov 2026 against the current code.
+DONE TASKS
+==========
+Oldest first. Format: number: title [Done] - commit, then the details.
 
-Bugs
-3.1 Excel files with empty rows or columns break the app.         [DONE]
-    Was: an empty column was read as "Unnamed: 2" and an empty row as a
-    row of blanks (NaN); the noise filter then failed with "Input
-    contains NaN". Fixed: rows and columns that are completely empty (or
-    contain only spaces) are removed when a file is read, for .xlsx,
-    .csv and .txt. Rows with only SOME missing values now get a clear
-    message (note 11, done).
-3.2 German characters (ä, ö, ü, ß).                                [DONE]
+1: Reference-result tests and .gitignore [Done] - 9f96ac9
+   Safety net for the clean-up: tests run every processing step (loading,
+   negatives to 0, noise filter at 0 % and 5 %, SpImp, StandardScaler,
+   seeded UMAP, HDBSCAN) on synthetic NMR-like data and compare each step
+   with saved reference files, so results cannot change unnoticed.
+   tests/make_reference_data.py makes the files (only overwrites with
+   --overwrite); pytest is in requirements-dev.txt.
+
+2: CSV separator, UMAP metric typo and colour input (notes 8, 10, 13) [Done] - ef5fdc1
+   - Note 10: tab, semicolon or comma is detected automatically,
+     including German semicolon files (.csv files were always read as
+     tab-separated before).
+   - Note 8: the missing comma that merged "correlation" and "hamming"
+     is added; haversine and seuclidean are removed (both crashed on
+     spectral data).
+   - Note 13: an invalid colour shows a message instead of breaking the
+     plot.
+
+3: UMAP seed; UMAP separated from drawing; plot layout (notes 2, 5, 12, 13) [Done] - 2d9ca71
+   - Note 2: changing labels or colours re-ran UMAP without a seed, so
+     the final plot showed new positions with the old clusters. Now:
+     UMAP has a seed (random per session, shown and editable in the form
+     and printed on the final plot); UMAP is cached on data and settings
+     only; labels and colours only redraw the plot.
+   - Note 5, 2nd point: after new UMAP settings, the final plot is
+     hidden with a message until HDBSCAN is run again.
+   - Note 12: legends no longer overlap the plot.
+   - Note 13: changing a colour no longer re-runs UMAP.
+
+4: HDBSCAN as a plain function (clean-up) [Done] - 43a3684
+   customtools.run_hdbscan() takes its settings as arguments and returns
+   labels and probabilities, without Streamlit; main.py stores the
+   results.
+
+5: Calculations without Streamlit (clean-up) [Done] - d7403fd
+   customtools.py only calculates; caching and messages live in main.py.
+   An unreadable file now shows its error instead of nothing; unused
+   code ("Other?" option, broken wrapper, old plot) removed.
+
+6: Always UMAP, then HDBSCAN (note 5, 3rd point, and note 14) [Done] - b3172ef
+   The HDBSCAN-first choice is removed; the app always runs UMAP, then
+   HDBSCAN on the UMAP map.
+
+7: Plot functions take arguments; fixed colour and legend order (note 12) [Done] - 55a5226
+   visual.py no longer uses Streamlit. Groups are sorted, so each group
+   keeps its colour and legend place on every run. Clusters are listed
+   0, 1, 2, ..., then noise, named with the same number as the results
+   table ("class 0", "class 1", ..., "noise").
+
+8: Clear names (clean-up) [Done] - 11ce675
+   splmp() -> spimp() (SpImp = Species Importance), treshold() ->
+   set_negatives_to_zero(), and other names that said the wrong thing.
+
+9: Remove dead code (clean-up) [Done] - 5aa9f2f
+   Unused functions, unused session entries and duplicate writes of the
+   UMAP settings removed.
+
+10: Docstrings and PEP 8 tidy-up (clean-up) [Done] - 89d7edd
+    Every function and module has a docstring; whitespace and
+    indentation follow PEP 8 (long lines left for later).
+
+11: Pin package versions [Done] - 5b6e3e1
+    requirements.txt lists exact versions of every package, so a new
+    install gives the same results; requirements-dev.txt adds pytest.
+
+12: Citation file [Done] - c0546bd
+    CITATION.cff: GitHub shows "Cite this repository" with the
+    manuscript's title, authors (with ORCIDs), abstract and licence.
+
+13: Hand-calculated tests for SpImp, threshold and negatives [Done] - 70d9ddf
+    Tiny tables checked with pen and paper prove that the formulas are
+    right (e.g. a variable present in every sample gets weight 0). The
+    tests catch ln instead of log10 or a missing +1.
+
+14: UMAP neighbours and components start at 2 (notes 3 and 7) [Done] - 923d05d
+    Note 3 (1 component crashed the plots) and note 7 (1 neighbour,
+    small data sets): neighbours and components start at 2; the
+    neighbours slider works for any number of samples.
+
+15: README for non-programmers [Done] - 5d5c441
+    Use online or install step by step, prepare the data file, use the
+    app step by step, method (with the SpImp formula), reproducibility,
+    limitations, developer notes, how to cite, licence.
+
+16: Warning when SpImp turns the data into zeros (note 9) [Done] - bcc023a
+    SpImp turns data without zeros into all zeros (verified). The app
+    shows an error at the SpImp step and above the UMAP map when this
+    happens, and otherwise says how many variables SpImp removes (weight
+    0). The underlying question - SpImp needs zeros, real spectra rarely
+    have them - remains (the scaling part is settled in done task 45).
+
+17: Files with empty rows or columns (To-Do 3.1) [Done] - dbb222f
+    An empty column was read as "Unnamed: 2" and an empty row as a row of
+    blanks (NaN); the noise filter then failed with "Input contains NaN".
+    Rows and columns that are completely empty (or contain only spaces)
+    are now removed when a file is read (.xlsx, .csv, .txt). Rows with
+    only SOME missing values get a clear message (done task 28).
+
+18: German characters (ä, ö, ü, ß) (To-Do 3.2) [Done] - dbb222f
     .xlsx and "CSV UTF-8" files already worked. CSV files saved with
     Excel's default German format "CSV (Trennzeichen-getrennt)"
-    (Windows-1252) failed with "'utf-8' codec can't decode ...". Fixed:
-    text files are read as UTF-8 and, if that fails, as Windows-1252.
+    (Windows-1252) failed with "'utf-8' codec can't decode ...". Text
+    files are now read as UTF-8 and, if that fails, as Windows-1252.
 
-Plots
-3.3 Choose which UMAP dimension is shown on each axis, in the UMAP plot
-    and in the final (HDBSCAN) plot.                              [DONE]
-    Today both plots always show dimensions 1 and 2, while HDBSCAN
-    clusters on all dimensions. Add "x axis" / "y axis" choices
-    (dimension 1..n); the axis titles should say which dimension is
-    shown. Linked: note 3 (3D plot, warning, upper limit).
-    Done: "x axis" / "y axis" choices (UMAP 1..n) above both plots;
-    the axis titles name the dimension shown. Note 3: 3D view done
-    (28 Nov 2026); the warning is still open.
-3.4 Zoom keeps a fixed ratio instead of a square.                 [DONE]
-    Not changed during the clean-up: both plots lock the axes 1:1
-    (Plotly "scaleanchor", since the original plot code), so zooming
-    keeps that ratio, and the final plot is as wide as the page while its
-    height is fixed.
-    DECIDED (26 Nov 2026): zoom is free (remove the 1:1 axis lock), and
-    the plot is the biggest square that fits on the screen. The first
-    view still shows equal ranges on both axes, so distances look right
-    until the user zooms.
-    To investigate: Streamlit does not tell Python the screen size;
-    likely options are a CSS rule that keeps the plot area square
-    (aspect-ratio) or Plotly's responsive sizing; avoid adding a new
-    package for this.
-    Done: the 1:1 axis lock is removed, so zoom is free. A CSS rule
-    keeps each plot square: as wide as the page, but at most 85% of the
-    screen height. The first view gives both axes equally long ranges.
-    Checked at three window sizes. No new package.
-3.5 More colours for labels with many different values.           [DONE]
-    Today: matplotlib's "tab10" palette has 10 colours; from the 11th
-    group on, all groups get the same colour (verified). Use a larger
-    palette (e.g. 20-26 distinct colours, or generated colours for any
-    number). NB: beyond ~20 groups colours become hard to tell apart;
-    long legends may need a smaller font or scrolling. Linked: note 12.
-    Done: up to 10 groups keep the tab10 colours (same as before); up to
-    34 groups use tab10 + Plotly's "Dark24" palette; above 34, colours
-    are taken evenly from the "turbo" colour scale. No two groups share
-    a colour (tested up to 60 groups). Long legends: still open (note 12).
-3.6 Colour gradient for numerical labels.                         [DONE]
-    For a numerical metadata column (e.g. year, alcohol content), colour
-    the points along a continuous colour scale with a colour bar, instead
-    of one colour per value.
-    DECIDED (26 Nov 2026): a switch ("Colour as gradient") next to the
-    label choice, offered when the chosen label column is numerical.
-    With the switch on: a colour bar replaces the group legend, and the
-    custom colours per group do not apply.
-    Done: "Colour as gradient" switch under the label choice, shown
-    only for numerical label columns. "Viridis" colour scale, colour
-    bar titled with the column name, in both plots; the final plot keeps
-    its cluster (marker shape) legend.
+19: Full results table (To-Do 3.8, note 15) [Done] - 6ddf5fd
+    The table has all metadata columns (note 15: before, no sample ID or
+    labels), then "HDBSCAN cluster" (same number as in the legend; -1 =
+    noise) and "HDBSCAN probability", then UMAP1, UMAP2, ... Download as
+    .xlsx or .csv (UTF-8 with BOM, so Excel shows umlauts).
 
-Export
-3.7 SVG export: does it work, and is it needed?                   [DONE]
-    Known: kaleido 0.2.1 hangs on Windows even for a trivial figure
-    (tested locally); not tested on Streamlit Cloud. packages.txt
-    installs chromium, which kaleido 0.2.1 does not need.
-    Alternative to test: Plotly's own camera button in the plot toolbar
-    can save SVG directly in the browser (st.plotly_chart passes a
-    "config" setting to Plotly), with no kaleido or chromium. If that
-    works, the separate SVG form, kaleido and chromium could be removed.
-    DONE (26 Nov 2026): kaleido, packages.txt (chromium) and the SVG form
-    are removed. The browser makes the images with the plotly.js that
-    Streamlit already loads (no new package, no internet needed):
-    - Download section: "UMAP plot" and "Final plot" buttons, each as
-      .svg and .png, 1500 x 1500 px, white background, first view.
-    - Camera icon of every plot: saves .svg (was .png), as seen on the
-      screen (incl. zoom). The UMAP and SpImp plots now have a white
-      background and black text like the final plot, and are shown with
-      theme=None, so the dark app theme no longer turns them dark.
-    Tested in the app: all four buttons and the three camera icons save
-    the right file. NB: the buttons use window.parent.Plotly, which
-    Streamlit 1.45.1 provides; after a Streamlit upgrade, check that
-    they still work (if not, a message points to the camera icon).
-3.8 Results table: all sample information, then clusters, then UMAP.
-                                                                   [DONE]
-    The table now has all metadata columns, then "HDBSCAN cluster" (same
-    number as in the legend; -1 = noise) and "HDBSCAN probability", then
-    UMAP1, UMAP2, ... Download as .xlsx or .csv (UTF-8 with BOM, so Excel
-    shows umlauts). Also solves note 15.
-3.9 A .txt report with every step and setting.                     [DONE]
+20: Report of all settings (To-Do 3.9) [Done] - 6ddf5fd
     "Report of all settings (.txt)" lists: date, file name, decimal
     separator, samples, metadata columns, measurement variables and first
     measurement column, labels, threshold %, pretreatment and how many
     variables SpImp removed, scaling, UMAP and HDBSCAN parameters (with
     the library parameter names, incl. the seed), number of clusters and
     noise points, Python and package versions. Values are remembered when
-    each step is submitted. Not included yet: an app version number (the
-    app has none; add one with the first release).
+    each step is submitted. (App version number: open task 2.)
 
-Title and logos
-3.10 Dashboard title and logos.                                    [DONE]
-    Today the title is "Graph theory based pipeline for data
-    exploration" with the BfR logo. Change the title to SeRCL and add
-    the new logos (files to be sent).
-    DONE (28 Nov 2026): the SeRCL logo is centred at the top, with the
-    title "Pipeline for Feature Selection, Dimension Reduction and
-    Clustering" below it (Se, R and Cl in bold); browser tab "SeRCL".
-    Two SVG logo files in assets/ (sharp on every screen): colour for the
-    light theme, white for the dark theme. The delivered white SVG draws
-    the logo on a black box with a grey frame and a shadow, so the white
-    file is made from the colour SVG instead (same shapes, every fill
-    white; both exactly the same size). The browser picks the logo from
-    the computer's light/dark setting, which Streamlit follows by
-    default; someone who picks a theme by hand in the app's menu still
-    gets the logo of the computer's setting. The BfR logo is left out for
-    now (BfR_Logo.png stays in the project). The name is written SeRCL
-    everywhere (was partly SeRCl), also in the file names of downloads
-    (e.g. SeRCL_results.xlsx). The box with accepted file formats now sits
-    inside the upload box, under its heading.
-    Plot images (28 Nov 2026): two boxes, centred in the download section:
-    "2D images" (x and y axes chosen above each plot; always available,
-    also while 3D view is on) and "3D images" (plots shown in 3D, from the
-    angle shown, file names ending in _3D; greyed out while no plot is
-    shown in 3D).
-    Layout (28 Nov 2026): every step uses the page width.
-    - Upload: the file hints are plain text under the heading (no blue
-      box). Start column, main label and additional labels sit side by
-      side. One table below all options: the first rows of the file,
-      replaced by the measurements after the column settings are
-      submitted (before, a second table was added below and disappeared
-      at the next click).
+21: Own colour for every label group (To-Do 3.5) [Done] - 887c3dd
+    matplotlib's "tab10" has 10 colours; from the 11th group on, all
+    groups got the same colour (verified). Now: up to 10 groups keep the
+    tab10 colours; up to 34 groups use tab10 + Plotly's "Dark24"; above
+    34, colours are taken evenly from the "turbo" scale. No two groups
+    share a colour (tested up to 60 groups).
+
+22: Colour as gradient for numerical labels (To-Do 3.6) [Done] - 757d6ae
+    A "Colour as gradient" switch under the label choice, shown only for
+    numerical label columns (e.g. year): "Viridis" colour scale with a
+    colour bar titled with the column name, in both plots; the final
+    plot keeps its cluster (marker shape) legend. Custom colours per
+    group do not apply while it is on.
+
+23: Choose the UMAP dimension on each axis (To-Do 3.3) [Done] - a088350
+    Both plots always showed dimensions 1 and 2, while HDBSCAN clusters
+    on all dimensions. Now "x axis" / "y axis" choices (UMAP 1..n) above
+    both plots; the axis titles name the dimension shown.
+
+24: Square plots with free zoom (To-Do 3.4) [Done] - 7dfda2f
+    Both plots locked the axes 1:1, so zooming kept that ratio, and the
+    final plot was as wide as the page with a fixed height. Decided (26
+    Nov 2026): zoom is free and the plot is the biggest square that fits
+    the screen. Now: no axis lock; a CSS rule keeps each plot square (as
+    wide as the page, at most 85 % of the screen height); the first view
+    gives both axes equally long ranges. No new package.
+
+25: Plot images without kaleido (To-Do 3.7) [Done] - d965fdb
+    kaleido 0.2.1 hung on Windows; packages.txt installed chromium for
+    nothing. kaleido, packages.txt and the SVG form are removed. The
+    browser makes the images with the plotly.js Streamlit already loads
+    (no new package, no internet needed): "UMAP plot" and "Final plot"
+    buttons as .svg and .png, 1500 x 1500 px, white background; the
+    camera icon of every plot saves .svg as seen on the screen.
+
+26: White UMAP and SpImp plots, also in the dark theme [Done] - 870e8be
+    Like the final plot, they have a white background and black text and
+    are shown with theme=None, so saved images are never dark.
+
+27: Hide old results after the filtered data change (note 5, 1st point) [Done] - 837b011
+    After a new threshold (or a new file or columns), UMAP kept using the
+    old SpImp data without any message (verified). Now the SpImp result
+    and all later steps are hidden with a message until the pretreatment
+    is submitted again. Test: tests/test_app.py.
+
+28: Clear messages for wrong column settings (note 11) [Done] - 6704140
+    All three verified, then fixed:
+    - Submit without a main label crashed at the UMAP plot (KeyError:
+      None). Now: a message, and the next steps wait.
+    - Text in a measurement column (e.g. start column too early) or an
+      empty cell crashed later ("could not convert string to float",
+      "Input contains NaN"). Now: a message naming the columns, an
+      example value, or the samples with empty cells.
+    - The start column went back to 2 when a file with another number of
+      columns was loaded. Now it is kept (limited to the new file).
+    Tests: tests/test_loading.py and tests/test_app.py.
+
+29: Correct the min_samples label (note 6) [Done] - 19c92ae
+    The label said "minimum amount of samples in a cluster", but
+    scikit-learn's min_samples is the k of the k-th nearest neighbour
+    used to estimate density. Now: "Select min. samples (neighbours
+    needed for a dense region)" with a help text, and "Min samples
+    (density)" under the final plot.
+
+30: Sample and component limits [Done] - 19c92ae
+    UMAP's start needs at least 2 more samples than components (tested).
+    Tables with fewer than 4 samples get a message at the column
+    settings, and the number of components is limited to samples - 2 (it
+    had no upper limit; e.g. 5 samples with 4 components crashed).
+
+31: Plain messages for unreadable files [Done] - 19c92ae
+    An unreadable file gets a plain message (what to check), with pandas'
+    message below as "Technical details"; a file read as one column gets
+    a hint about separators.
+
+32: SpImp plot as a wide rectangle [Done] - 8cd213f
+    The two-panel SpImp plot sat in the right half of the page and was
+    almost square and cluttered. It now uses the full page width (e.g.
+    801 x 400 px), so each panel is about as wide as it is tall.
+
+33: More cluster shapes, legends that fit (note 12) [Done] - a64f19d
+    20 clearly different filled marker shapes, then the same 20 as
+    outlines, so up to 40 clusters never share a shape (was 10;
+    "hexagon2" looked like "hexagon" and was dropped). Long legends: font
+    24 up to 12 entries, 18 up to 20, 14 up to 30, then 12, and the
+    legend symbols shrink with it. Tested with 45 groups: the saved
+    1500 x 1500 px image shows all 45; in the app the legend scrolls.
+
+34: Reset all colours (note 13) [Done] - a64f19d
+    "Reset all colours" button in "Customise colours of the data", and
+    the colours set are listed there. Changing a colour still re-runs
+    the page (no form), but UMAP is not recomputed.
+
+35: Say what the threshold step really does (note 4, wording) [Done] - 40fdb95
+    The threshold is "Set to 0 the values below this % of the variable's
+    maximum"; the step says that each sample is always scaled to 1; the
+    tables and SpImp plot panels say what they show (were "Original" /
+    "Modified"). Code: noise_filter() -> normalise_rows_and_threshold(),
+    threshold_form(). No change in results. (Titles changed again in
+    done tasks 43 and 44.)
+
+36: Clean up the UMAP metric list (note 8) [Done] - 2114e27
+    Now euclidean (default), manhattan, chebyshev, canberra, cosine and
+    correlation, with a note on each in the help text. Removed: the
+    binary metrics (after StandardScaler almost no value is 0),
+    braycurtis (needs non-negative data), wminkowski (needs weights),
+    mahalanobis (failed on the colleague's data), minkowski (without a
+    power p it gave exactly the same map as euclidean, tested).
+    seuclidean stays out: it still crashes after SpImp. Every offered
+    metric is tested on the example file. Results unchanged.
+
+37: Python 3.14 and the latest packages [Done] - 64c06d7
+    Streamlit 1.67, Plotly 7.2, pandas 3.1, numpy 2.5, scikit-learn 1.9,
+    umap-learn 0.6, numba 0.68. Pretreatment results identical; UMAP maps
+    differ slightly (example file: Procrustes disparity 0.15, same 3
+    clusters, adjusted Rand index 1.0, only the cluster numbers changed;
+    reference results updated). umap-learn keeps its 0.5.x layout
+    (compatibility_layout), HDBSCAN uses copy=True. Code changes for
+    Streamlit 1.67: width="stretch", st.iframe, square-plot CSS; the
+    image buttons were checked again after the upgrade.
+
+38: Square plots cut off at 450 px [Done] - bedc44b
+    Streamlit 1.67 also gives the boxes around a chart a fixed 450 px, so
+    the square plots were cut off and scrolled inside them; the CSS now
+    sets those boxes to auto height too.
+
+39: 3D view of the UMAP and final plots (note 3) [Done] - 4e9bc71
+    "3D view" switch above both plots (from 3 components; any dimension
+    on x, y and z). 3D plots can draw only 8 marker shapes (Plotly), so a
+    note under the final plot says that clusters share shapes from the
+    9th on. 3D images are saved from the angle shown; their SVG holds the
+    plot area as a picture. (A warning when HDBSCAN uses more dimensions than the plot shows
+    is not planned.)
+
+40: SeRCL header, logo and title (To-Do 3.10) [Done] - de14caa
+    The SeRCL logo is centred at the top, with the title "Pipeline for
+    Feature Selection, Dimension Reduction and Clustering" below it (Se,
+    R and Cl in bold); browser tab "SeRCL". Two SVG logos in assets/:
+    colour for the light theme, white for the dark theme (made from the
+    colour SVG; the delivered white SVG sits on a black box with a grey
+    frame). The browser picks the logo from the computer's light/dark
+    setting. The BfR logo is left out for now (BfR_Logo.png stays in the
+    project). The box with accepted file formats moved into the upload
+    box.
+
+41: Name written SeRCL everywhere [Done] - de14caa
+    Was partly "SeRCl": now SeRCL in code, tests, README, this list and
+    CITATION.cff, also in download file names (e.g. SeRCL_results.xlsx).
+
+42: Separate 2D and 3D image export [Done] - de14caa
+    Two boxes, centred in the download section: "2D images" (x and y axes
+    chosen above each plot; always available, also while 3D view is on)
+    and "3D images" (plots shown in 3D, from the angle shown, file names
+    ending in _3D; greyed out while no plot is shown in 3D).
+
+43: Every step uses the page width [Done] - 0685fce
+    - Upload: the file hints are plain text under the heading. Start
+      column, main label and additional labels sit side by side. One
+      table below all options: the first rows of the file, replaced by
+      the measurements after the column settings are submitted (before,
+      a second table was added below and disappeared at the next click).
     - Row normalisation and SpImp: form, then the table below it; the
-      SpImp table shows 6 rows. The SpImp plot title is bold and bigger
-      than the panel titles.
+      SpImp table shows 6 rows. SpImp plot panels: "Before SpImp" and
+      "After SpImp"; the plot title is bold and bigger.
     - UMAP parameters in two lines (sliders; components, metric, seed,
       Submit).
     - HDBSCAN parameters next to the label and hover choices; the 3D
       switch and axis choices next to "Customise colours".
-    - The 2D and 3D image boxes are wider.
-    Titles (28 Nov 2026): "Data Upload and Metadata Configuration",
-    "Uploaded Dataset" (with "Negative values set to 0" in small grey
-    text), "Row Normalisation and Threshold" (new explanation; the help
-    text no longer has the "not a noise level" sentences), "Updated
-    Dataset after Normalisation and Threshold", "Feature Selection",
-    "Updated Dataset after SpImp" ("Dataset without Feature Selection"
-    for None), "SpImp Data Processing", "UMAP Parameters", "HDBSCAN
-    Parameters", "Processed Data and Classification". Feature Selection:
-    the SpImp formula appears next to the choice as soon as SpImp is
-    chosen; the sample slider moved below the SpImp plot (shown only with
-    the plot) and redraws it without Submit.
+    - The 2D and 3D image boxes are wider, with their rows level.
 
+44: New section titles; SpImp formula in Feature Selection [Done] - 7343a35
+    Titles: "Data Upload and Metadata Configuration", "Uploaded Dataset"
+    (with "Negative values set to 0" in small grey text), "Row
+    Normalisation and Threshold" (new explanation; the help text no
+    longer has the "not a noise level" sentences), "Updated Dataset after
+    Normalisation and Threshold", "Feature Selection", "Updated Dataset
+    after SpImp" ("Dataset without Feature Selection" for None), "SpImp
+    Data Processing", "UMAP Parameters", "HDBSCAN Parameters", "Processed
+    Data and Classification". Feature Selection: the SpImp formula
+    appears next to the choice as soon as SpImp is chosen; the sample
+    slider moved below the SpImp plot and redraws it without Submit.
 
-4. Other open points found during the clean-up
-----------------------------------------------
-- DONE (27 Nov 2026): upgraded to Python 3.14 and the latest packages
-  (Streamlit 1.67, Plotly 7.2, pandas 3.1, numpy 2.5, scikit-learn 1.9,
-  umap-learn 0.6, numba 0.68). Pretreatment results identical; UMAP maps
-  differ slightly (example file: Procrustes disparity 0.15, same 3
-  clusters, adjusted Rand index 1.0, only the cluster numbers changed).
-  umap-learn is told to keep its 0.5.x layout (compatibility_layout),
-  HDBSCAN uses copy=True. Code changes for Streamlit 1.67: width=
-  "stretch" instead of use_container_width, st.iframe instead of
-  components.html, square-plot CSS needs height: auto.
-  Fixed 28 Nov 2026: Streamlit 1.67 also gives the boxes around a chart
-  a fixed 450 px, so the square plots were cut off and scrolled inside
-  them; the CSS now sets those boxes to auto height too.
-- Streamlit Cloud: deploy the new app with Python 3.14 (Advanced
-  settings; see README section 8). The old app's address has the wrong
-  name (sircl), so the app is set up again with the correct name.
-- Later (mid-2027?): move to Python 3.15 once scikit-learn, matplotlib
-  and umap-learn support it. Python 3.14 is supported until Oct 2030.
-- DONE: UMAP's start needs at least 2 more samples than components
-  (tested). Tables with fewer than 4 samples get a message at the
-  column settings, and the number of components is limited to
-  samples - 2 (it had no upper limit; e.g. 5 samples with 4 components
-  crashed).
-- DONE: unreadable files get a plain message (what to check), with
-  pandas' message below as "Technical details"; a file read as one
-  column gets a hint about separators.
-- 110 code lines are longer than 79 characters (mostly help texts);
-  decide on a line-length limit (PEP 8 allows up to 99/100 for a team).
+45: Scaling before UMAP is a choice; none by default [Done] - 0799656
+    StandardScaler, always applied before UMAP, cancelled the SpImp
+    weights: each variable was divided by its own standard deviation,
+    which contains the same constant factor, so only the variables with
+    weight 0 still dropped out (shown in the note "Does StandardScaler
+    cancel the SpImp weights?", with a 3 x 3 example to calculate by
+    hand; measured on the example file: max difference 2.7e-15 at 0 %
+    threshold, 2.2e-15 at 5 %). Decided: a "Scaling" box above the UMAP
+    parameters, with the text "If your dataset contains variables with
+    different units, it is recommended to apply a scaling step ...", and
+    the choice None (default; keeps the SpImp weights), Mean-centring
+    (keeps the weights), Pareto (keeps their square root) or Standard
+    (cancels them), each with a note. The choice is applied with the
+    first UMAP Submit and then fixed (the box says which scaling was
+    applied); it comes back when the data change (new file, threshold or
+    feature selection). The scaling is printed under the final plot and
+    in the report. The reference tests choose Standard explicitly, so
+    they still prove that the old pipeline gives the same results.
+
+46: UMAP distance default 0.1 (note 7) [Done] - 0799656
+    The distance (min_dist) started at 0.5, which tends to blur clusters;
+    it now starts at umap-learn's own default, 0.1. Changes default
+    results; 0.5 can still be chosen.
+
+47: Clustering metrics under the final plot [Done] - 0799656
+    "Clustering Metrics" box (all from scikit-learn, no new package):
+    size, share and mean HDBSCAN membership strength of each cluster; the
+    silhouette score (without noise, on the UMAP dimensions HDBSCAN used;
+    favours round clusters), overall and per cluster; agreement with the
+    label chosen for the colours: adjusted Rand index and adjusted mutual
+    information (noise counts as one more cluster), with a table of
+    samples per cluster and group. The values are also in the report.
+    Not included: DBCV (a density-based score that suits HDBSCAN), which
+    is not in scikit-learn and would need a new package.
+
+48: HDBSCAN crash with numpy 2.4 and newer [Done] - c98e299
+    Found while testing task 46: with numpy 2.5.5 (from the Python 3.14
+    upgrade, done task 37), scikit-learn 1.9.1's HDBSCAN crashed ("only
+    0-dimensional arrays can be converted to Python scalars") whenever
+    cluster_selection_epsilon was above 0 and its epsilon step had to
+    merge clusters: numpy 2.4 turned an old warning into an error, and
+    scikit-learn 1.9.1 is the newest release. On the app's test table 17
+    of 40 seeds crashed at distance 0.1 (none at 0.5, but other data can
+    crash at 0.5 too); the old setup (numpy 2.0.1, scikit-learn 1.6.1)
+    clustered the same maps without problems. Fix: numpy pinned to 2.3.5,
+    the last version where it is only a warning: no crash in 40 of 40
+    seeds, and all tests and reference results pass.
+    tests/test_hdbscan.py keeps one of the crashing maps. Moving numpy up
+    again: open task 3.
