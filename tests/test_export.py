@@ -71,7 +71,7 @@ SETTINGS = {
     "file_name": "wine.xlsx", "data_type": "German", "n_samples": 3,
     "metadata_columns": ["Sample", "Herkunft"], "main_label": "Herkunft",
     "extra_labels": [], "threshold_percent": 5, "pretreatment": "SpImp",
-    "spimp_weight_zero": 14, "n_variables": 20,
+    "spimp_weight_zero": 14, "n_variables": 20, "scaling": "Standard",
     "umap": {"n_neighbors": 15, "min_dist": 0.5, "n_components": 2,
              "metric": "euclidean", "random_state (seed)": 25973},
     "hdbscan": {"min_cluster_size": 5, "min_samples": 5},
@@ -89,6 +89,18 @@ def test_analysis_report_contains_every_step():
                      "25973", "min_samples", "Clusters", "Noise points (-1)",
                      "scikit-learn"]:
         assert expected in report, expected
+
+
+def test_report_names_the_scaler_and_the_cluster_measures():
+    """The chosen scaler is described, and the cluster measures are listed under Results."""
+    settings = dict(SETTINGS, scaling="Pareto",
+                    metrics=[("Silhouette score (without noise)", "0.812")])
+    report = ex.analysis_report(settings, CATEGORIES)
+    results = report.split("Results", 1)[1]
+
+    assert "Pareto (each variable minus its mean" in report
+    assert "StandardScaler" not in report
+    assert "Silhouette score (without noise) : 0.812" in results
 
 
 def test_report_lists_sections_and_values():

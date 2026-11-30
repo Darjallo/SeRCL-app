@@ -252,7 +252,71 @@ def neighbour_slider_range(n_samples):
     return MIN_NEIGHBOURS, maximum, default
 
 
-# 3 UMAP parameters
+# 3 scaling before UMAP
+SCALER_KEY = "scaler_choice"  # key of the scaling choice widget
+SCALING_TEXT = ("If your dataset contains variables with different units, it is "
+                "recommended to apply a scaling step, in order for UMAP to work as "
+                "intended. Performing a scaling step might affect the weighting "
+                "applied by SpImp.")
+# One note per scaler of customtools.SCALERS (same names, same order)
+SCALER_NOTES = {
+    "None": "The data go to UMAP as they are; the SpImp weights are kept.",
+    "Mean-centring": "Subtracts each variable's mean. Keeps the SpImp weights. Only "
+                     "the cosine and correlation distances change; euclidean, "
+                     "manhattan and chebyshev distances stay the same.",
+    "Pareto": "Subtracts each variable's mean and divides by the square root of "
+              "its standard deviation. Keeps the SpImp weights partly (as their "
+              "square root); common for NMR data.",
+    "Standard": "Gives each variable mean 0 and standard deviation 1 "
+                "(autoscaling), so all variables weigh the same: the SpImp weights "
+                "are cancelled.",
+}
+
+
+def scaling_box(applied=None, in_use=None):
+    """
+    The scaling step before UMAP, in a box above the UMAP parameters.
+
+    Until UMAP has run on the current data, the user chooses a scaler;
+    afterwards the box only says which scaler was applied. The choice comes
+    back when the data change (new file, threshold or feature selection).
+    The choice is applied when Submit under UMAP Parameters is pressed.
+
+    Args:
+        applied (str or None): The scaler UMAP ran with on the current data;
+            None shows the choice instead.
+        in_use (str or None): While the choice is shown: the scaler the map
+            below still uses (from earlier data), if any.
+
+    Returns:
+        str: The scaler applied, or the one chosen.
+    """
+    with st.container(border=True):
+        st.write("#### Scaling")
+        if applied is not None:
+            st.markdown(f"Scaling applied: **{applied}**")
+            st.caption(f"{SCALER_NOTES[applied]} To choose another scaling, change "
+                       "the data (file, threshold or feature selection).")
+            return applied
+        st.write(SCALING_TEXT)
+        names = list(SCALER_NOTES)
+        # Start from the scaler used last, if the choice is shown again
+        if SCALER_KEY not in st.session_state and in_use in names:
+            st.session_state[SCALER_KEY] = in_use
+        choice = st.selectbox("Scaling before UMAP", names, key=SCALER_KEY)
+        st.caption(SCALER_NOTES[choice])
+        if in_use is not None:
+            st.caption(f"The map below still uses: {in_use}. Press Submit under "
+                       "UMAP Parameters to apply the choice.")
+        return choice
+
+
+# 4 UMAP parameters
+# Default distance (min_dist): umap-learn's own default. It was 0.5,
+# which tends to blur clusters (note 7).
+DEFAULT_MIN_DIST = 0.1
+
+
 def umap_params_form():
     """
     Show the UMAP settings and store them in st.session_state.
@@ -278,7 +342,7 @@ def umap_params_form():
         # should be dependent on the data size (up to 1/4)
 
         min_dist = col_dist.slider("Select the distance",
-                             min_value=0.0, max_value=1.0, value=0.5, help="Controls how closely the points will be represented on the dimensional reduced plot.\
+                             min_value=0.0, max_value=1.0, value=DEFAULT_MIN_DIST, help="Controls how closely the points will be represented on the dimensional reduced plot.\
                                  Low values: show more clustered points.\
                                 High values: tend to prevent clusters from forming, preserving the broad topological structure.")
         # controls how tightly UMAP is allowed to pack points together
@@ -312,7 +376,7 @@ def umap_params_form():
     return submit_button
 
 
-# 4 HDBSCAN parameters (run on the UMAP result)
+# 5 HDBSCAN parameters (run on the UMAP result)
 def hdbscan_params_form():
     """
     Show the HDBSCAN settings and store them in st.session_state.

@@ -347,23 +347,46 @@ def spimp_weights(df):
     return np.log10((1 + n_samples) / (1 + n_present))
 
 
+# Scaling of each variable before UMAP, chosen by the user. "None" keeps the
+# data, and so the SpImp weights, as they are; StandardScaler cancels the
+# SpImp weights (a constant factor on a column cancels when the column is
+# divided by its own standard deviation).
+SCALERS = ("None", "Mean-centring", "Pareto", "Standard")
+
+
 def normal(df, method):
     """
-    Scale each column before UMAP.
+    Scale each variable (column) before UMAP.
+
+    Standard deviations are population values (division by the number of
+    samples), as in scikit-learn's StandardScaler. A column with standard
+    deviation 0 stays 0 (Pareto, Standard).
 
     Args:
-        df (pd.DataFrame): Data after SpImp, one row per sample.
-        method (str): "StandardScaler" scales every column to mean 0 and
-            standard deviation 1; any other value leaves df unchanged.
+        df (pd.DataFrame): Data after the feature selection, one row per sample.
+        method (str): One of SCALERS:
+            "None": no change;
+            "Mean-centring": subtract each column's mean;
+            "Pareto": subtract the mean, divide by the square root of the
+            standard deviation;
+            "Standard" (or "StandardScaler"): mean 0 and standard deviation
+            1 (scikit-learn's StandardScaler).
 
     Returns:
         pd.DataFrame: The scaled table, same columns as df.
     """
-    if method == "StandardScaler":
-        vals = StandardScaler().fit_transform(df.values)
-        return pd.DataFrame(vals, columns=df.columns)
-    else:
-        return df
+    values = df.to_numpy(dtype=float)
+    if method in ("Standard", "StandardScaler"):
+        values = StandardScaler().fit_transform(values)
+    elif method == "Pareto":
+        spread = values.std(axis=0)
+        spread[spread == 0] = 1.0  # a constant column is 0 after centring
+        values = (values - values.mean(axis=0)) / np.sqrt(spread)
+    elif method == "Mean-centring":
+        values = values - values.mean(axis=0)
+    elif method != "None":
+        raise ValueError(f"Unknown scaling: {method!r}; choose one of {SCALERS}")
+    return pd.DataFrame(values, columns=df.columns)
 
 
 def apply_umap(vals, neigh, min_dist, ncomp, m, seed=None):

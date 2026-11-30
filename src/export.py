@@ -21,6 +21,15 @@ import pandas as pd
 REPORTED_PACKAGES = ["streamlit", "numpy", "pandas", "scikit-learn",
                      "scipy", "umap-learn", "pynndescent", "numba", "plotly"]
 
+# How each scaler (customtools.SCALERS) is described in the report
+SCALING_DESCRIPTIONS = {
+    "None": "none (the data go to UMAP as they are)",
+    "Mean-centring": "mean-centring (each variable minus its mean)",
+    "Pareto": "Pareto (each variable minus its mean, divided by the square root "
+              "of its standard deviation)",
+    "Standard": "StandardScaler (each variable: mean 0, standard deviation 1)",
+}
+
 # Plot images: width and height in pixels, and the formats offered
 IMAGE_SIZE_PX = 1500
 IMAGE_FORMATS = ("svg", "png")
@@ -134,7 +143,9 @@ def analysis_report(settings, categories, created=None):
             file_name, data_type ("American"/"German"), n_samples,
             metadata_columns, main_label, extra_labels, threshold_percent,
             pretreatment ("SpImp"/"None"), spimp_weight_zero, n_variables,
-            umap (dict of UMAP parameters), hdbscan (dict of HDBSCAN parameters).
+            scaling (one of customtools.SCALERS),
+            umap (dict of UMAP parameters), hdbscan (dict of HDBSCAN parameters),
+            and optionally metrics ([(name, value), ...], added to Results).
         categories (array-like): HDBSCAN cluster of each sample (-1 = noise).
         created (datetime): Time stamp; the current time if None.
 
@@ -164,12 +175,10 @@ def analysis_report(settings, categories, created=None):
         ("2. Pretreatment", [("Method", "SpImp (Species Importance)" if spimp else "none")]
          + ([("Variables with weight 0 (present in every sample)",
               f"{s['spimp_weight_zero']} of {s['n_variables']}")] if spimp else [])),
-        ("3. Scaling", [
-            ("Method", "StandardScaler (each variable: mean 0, standard deviation 1)"),
-        ]),
+        ("3. Scaling", [("Method", SCALING_DESCRIPTIONS.get(s["scaling"], s["scaling"]))]),
         ("4. UMAP (umap-learn)", list(s["umap"].items())),
         ("5. HDBSCAN (scikit-learn), on the UMAP result", list(s["hdbscan"].items())),
-        ("Results", cluster_summary(categories)),
+        ("Results", cluster_summary(categories) + list(s.get("metrics", []))),
         ("Software", package_versions()),
     ]
     return format_report(sections, created=created)

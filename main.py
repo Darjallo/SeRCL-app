@@ -26,6 +26,7 @@ from matplotlib.colors import is_color_like
 import src.customtools as ct
 import src.export as ex
 import src.forms as f
+import src.metrics as cm
 import src.visual as v
 
 # Must be the first Streamlit command on the page
@@ -116,9 +117,11 @@ DEFAULT_STATES = {
     "df_dimred": [],  # ndarray values
 
     "umap_neigh": 15,
-    "umap_min_dist": 0.5,
+    "umap_min_dist": f.DEFAULT_MIN_DIST,
     "umap_ncomp": 2,
     "umap_metric": 'euclidean',
+    "umap_scaler": None,  # scaler applied at the last UMAP Submit (None = not yet)
+    "scaler_data": None,  # the data that scaler was chosen for
     # UMAP uses random numbers. Each session (browser tab)
     # starts with its own random seed; the user can change
     # it in the UMAP form. It is shown on the final plot.
@@ -255,13 +258,13 @@ def first_processing(df_data, dataprep1):
 
 
 @st.cache_data
-def scale_umap(df, scaler="StandardScaler"):
+def scale_umap(df, scaler):
     """
     Scale the data before UMAP (cached).
 
     Args:
-        df (pd.DataFrame): The pretreated data.
-        scaler (str): Passed to ct.normal; "StandardScaler" by default.
+        df (pd.DataFrame): The data after the feature selection.
+        scaler (str): One of ct.SCALERS, e.g. "None" or "Pareto".
 
     Returns:
         pd.DataFrame: The scaled data.
@@ -471,7 +474,7 @@ def run_umap_and_plot(df_norm):
         tuple: (figure_2d, figure_3d) of the UMAP plot, for the image
         download; figure_3d is None while the 3D view is off.
     """
-    scaled = scale_umap(df_norm)
+    scaled = scale_umap(df_norm, st.session_state["umap_scaler"] or "None")
     embedding = compute_umap(scaled,
                              st.session_state["umap_neigh"],
                              st.session_state["umap_min_dist"],
@@ -558,6 +561,7 @@ def hover_texts():
 def umap_info():
     """The UMAP settings to print below the final plot, {name: value}."""
     return {
+        "Scaling": st.session_state["umap_scaler"] or "None",
         "Num of neighbours": st.session_state["umap_neigh"],
         "Distance": st.session_state["umap_min_dist"],
         "Metric": st.session_state["umap_metric"],
@@ -600,6 +604,7 @@ def analysis_report():
         "pretreatment": used.get("pretreatment", "?"),
         "spimp_weight_zero": used.get("spimp_weight_zero", "?"),
         "n_variables": used.get("n_variables", "?"),
+        "scaling": ss["umap_scaler"] or "None",
         "umap": {
             "n_neighbors": ss["umap_neigh"],
             "min_dist": ss["umap_min_dist"],
@@ -615,7 +620,94 @@ def analysis_report():
             "allow_single_cluster": ss["hdbscan_allow_single_cluster"],
         },
     }
+    measures = current_cluster_metrics()
+    label = current_label_column()
+    settings["metrics"] = [
+        ("Silhouette score (without noise)",
+         "not available" if measures["silhouette"] is None
+         else f"{measures['silhouette']:.3f}"),
+        (f"Adjusted Rand index with '{label}'", f"{measures['ari']:.3f}"),
+        (f"Adjusted mutual information with '{label}'", f"{measures['ami']:.3f}"),
+    ]
     return ex.analysis_report(settings, ss["class_categories"])
+
+
+@st.cache_data
+def compute_cluster_metrics(values, categories, probabilities, groups):
+    """
+    All clustering measures for the box under the final plot (cached).
+
+    Args:
+        values (np.ndarray): The data HDBSCAN clustered (UMAP coordinates).
+        categories (np.ndarray): HDBSCAN cluster of each sample (-1 = noise).
+        probabilities (np.ndarray): HDBSCAN probability of each sample.
+        groups (list): The known group of each sample (current label).
+
+    Returns:
+        dict: overview (table), silhouette, silhouette_per_cluster,
+        silhouette_reason, ari, ami and groups_table; see src/metrics.py.
+    """
+    overall, per_cluster, reason = cm.silhouette(values, categories)
+    ari, ami, groups_table = cm.label_agreement(categories, groups)
+    return {
+        "overview": cm.cluster_overview(categories, probabilities),
+        "silhouette": overall,
+        "silhouette_per_cluster": per_cluster,
+        "silhouette_reason": reason,
+        "ari": ari,
+        "ami": ami,
+        "groups_table": groups_table,
+    }
+
+
+def current_cluster_metrics():
+    """The clustering measures for the clusters and label shown now."""
+    return compute_cluster_metrics(
+        np.asarray(st.session_state["clustered_data"]),
+        np.asarray(st.session_state["class_categories"]),
+        np.asarray(st.session_state["class_proba"]),
+        current_groups())
+
+
+def show_cluster_metrics():
+    """
+    The "Clustering Metrics" box under the final plot.
+
+    Left: the clusters (size, share, HDBSCAN membership strength, silhouette
+    per cluster) and the overall silhouette score. Right: how well the
+    clusters match the groups of the label chosen for the colours.
+    """
+    measures = current_cluster_metrics()
+    overview = measures["overview"].copy()
+    if measures["silhouette_per_cluster"]:
+        overview["Silhouette"] = pd.Series(measures["silhouette_per_cluster"]).round(2)
+    n_dimensions = np.asarray(st.session_state["clustered_data"]).shape[1]
+    label = current_label_column()
+
+    with st.container(border=True):
+        st.write("#### Clustering Metrics")
+        col_clusters, col_groups = st.columns(2)
+        with col_clusters:
+            st.markdown("**Clusters**")
+            st.dataframe(overview)
+            if measures["silhouette"] is None:
+                st.markdown(f"Silhouette score: not available ({measures['silhouette_reason']}).")
+            else:
+                st.markdown(f"Silhouette score: **{measures['silhouette']:.2f}**")
+            st.caption(f"Silhouette: from −1 to 1; higher means the samples lie closer to "
+                       f"their own cluster than to the next one. Computed on the "
+                       f"{n_dimensions} UMAP dimensions HDBSCAN used, without noise. It "
+                       "favours round clusters, so elongated clusters can score low. "
+                       "Membership: HDBSCAN's probability (0 to 1) that a sample belongs "
+                       "to its cluster.")
+        with col_groups:
+            st.markdown(f"**Agreement with '{label}'**")
+            st.markdown(f"Adjusted Rand index: **{measures['ari']:.2f}** · "
+                        f"Adjusted mutual information: **{measures['ami']:.2f}**")
+            st.caption("1 = the clusters match the groups exactly; 0 = no better than "
+                       "chance. Noise counts as one more cluster. The table counts the "
+                       "samples of each cluster (rows) in each group (columns).")
+            st.dataframe(measures["groups_table"])
 
 
 def cluster_and_store(values):
@@ -671,6 +763,22 @@ def reset_custom_colours():
     for key in list(st.session_state.keys()):
         if str(key).startswith(CUSTOM_COLOUR_KEY):
             st.session_state[key] = ""
+
+
+def scaler_is_fixed():
+    """
+    True once UMAP has run on the current data with the chosen scaler.
+
+    The scaler is chosen once per data set: after the first UMAP Submit it
+    is fixed, and the choice comes back when the data change (new file,
+    threshold or feature selection).
+
+    Returns:
+        bool
+    """
+    scaled_data = st.session_state["scaler_data"]
+    return (st.session_state["umap_scaler"] is not None and scaled_data is not None
+            and scaled_data.equals(st.session_state["df_norm"]))
 
 
 def pretreatment_matches_data():
@@ -880,16 +988,29 @@ if st.session_state["step_1_ok"]:
 # The UMAP plot (2D, 3D) once it is drawn, for the image download
 umap_figures = (None, None)
 if pretreatment_is_current:
-    # 📌 Step 3: UMAP (dimension reduction)
+    # 📌 Step 3: scaling (a choice), then UMAP (dimension reduction)
     st.divider()
+    # The scaling box sits above the UMAP form, but is drawn after the Submit
+    # below is handled, so it already says "applied" right after Submit
+    scaling_area = st.container()
     # The form stores its settings in st.session_state itself
     submit_button_3_2 = f.umap_params_form()
 
     if submit_button_3_2:
         st.session_state["step_3_2_ok"] = True
+        if not scaler_is_fixed():
+            # The choice made above is applied now and then fixed for these data
+            st.session_state["umap_scaler"] = st.session_state.get(f.SCALER_KEY, "None")
+            st.session_state["scaler_data"] = st.session_state["df_norm"]
+
+    with scaling_area:
+        if scaler_is_fixed():
+            f.scaling_box(applied=st.session_state["umap_scaler"])
+        else:
+            in_use = st.session_state["umap_scaler"] if st.session_state["step_3_2_ok"] else None
+            f.scaling_box(in_use=in_use)
 
     if st.session_state["step_3_2_ok"]:
-        st.warning("Data is normalised with StandardScaler before applying UMAP")
         if not np.any(st.session_state["df_norm"].to_numpy(dtype=float)):
             st.error("The data after pretreatment are all 0, so this UMAP map "
                      "shows no real structure. See the message at the "
@@ -990,6 +1111,8 @@ if clusters_are_current:
                    f"(a Plotly limit), so with more than {len(v.MARKERS_3D)} clusters "
                    "some clusters share a shape. Switch off 3D view to see up to "
                    f"{len(v.PLOTLY_MARKERS)} different shapes.")
+
+    show_cluster_metrics()
 
     # Results table (metadata, HDBSCAN cluster, UMAP coordinates), the
     # report of all settings and the plot images, to download (To-Do 3.7-3.9)

@@ -269,6 +269,56 @@ def test_reset_all_colours(uploaded):
     assert at.text_input(key="custom_colour_A").value == ""
 
 
+# Scaling before UMAP, distance default, clustering metrics --------------------
+
+SCALING = "Scaling before UMAP"
+
+
+def test_scaling_is_chosen_once_per_data_set(uploaded):
+    """
+    The scaling box offers a choice (default None) until UMAP has run; then
+    it only says which scaler was applied, and the final plot shows it. New
+    data bring the choice back, starting from the scaler used last.
+    """
+    at = uploaded
+    at.number_input(key=START_COLUMN).set_value(4).run()
+    widget(at.selectbox, MAIN_LABEL).set_value("Group")
+    submit(at, "confirm_form")
+    widget(at.selectbox, "Select an action").set_value("SpImp")
+    submit(at, "data_normalise_form")
+    assert widget(at.selectbox, SCALING).value == "None"
+
+    widget(at.selectbox, SCALING).set_value("Pareto")
+    submit(at, "umap_params")
+    assert not at.exception
+    assert SCALING not in [box.label for box in at.selectbox]
+    assert any("Scaling applied: **Pareto**" in md.value for md in at.markdown)
+    assert at.session_state["umap_scaler"] == "Pareto"
+    assert at.session_state["umap_min_dist"] == 0.1   # new default distance
+
+    submit(at, "hdbscan_params")
+    final_plot = next(chart.proto.spec for chart in at.get("plotly_chart")
+                      if "HDBSCAN parameters, step 2" in chart.proto.spec)
+    assert "Scaling = Pareto" in final_plot
+
+    widget(at.slider, f.THRESHOLD_LABEL).set_value(10)
+    submit(at, "threshold")
+    submit(at, "data_normalise_form")
+    assert not at.exception
+    assert widget(at.selectbox, SCALING).value == "Pareto"
+    assert any("The map below still uses: Pareto" in c.value for c in at.caption)
+
+
+def test_clustering_metrics_box_under_the_final_plot(uploaded):
+    """After HDBSCAN: the metrics box with the clusters, silhouette and agreement with the label."""
+    at = run_to_final_plot(uploaded)
+    texts = " ".join(md.value for md in at.markdown)
+
+    assert "Clustering Metrics" in texts
+    assert "Silhouette score" in texts
+    assert "Agreement with 'Group'" in texts and "Adjusted Rand index" in texts
+
+
 # 3D view (note 3) -----------------------------------------------------------
 
 def three_d_switches(at):

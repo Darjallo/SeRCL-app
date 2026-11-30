@@ -150,10 +150,19 @@ the settings of a step.
    plot shows one sample before SpImp (after row normalisation and
    threshold, not the raw values) and after SpImp; the slider below the plot
    shows other samples.
-5. **UMAP** (map of the samples). The settings have help texts (ⓘ):
+5. **Scaling** (box above the UMAP settings). Choose how each variable is
+   scaled before UMAP: *None* (default; the SpImp weights are kept),
+   *Mean-centring*, *Pareto* or *Standard* (mean 0, standard deviation 1;
+   this cancels the SpImp weights, see [Method](#5-method)). Scaling is
+   recommended when the variables have different units. The choice is
+   applied with the first UMAP Submit and then fixed: the box only says which
+   scaling was applied. It comes back when the data change (new file,
+   threshold or feature selection).
+6. **UMAP** (map of the samples). The settings have help texts (ⓘ):
    - *Number of neighbors*: small values show local detail, large values the
      overall structure (at least 2).
-   - *Distance*: how tightly points may be packed together.
+   - *Distance*: how tightly points may be packed together (default 0.1,
+     umap-learn's own default).
    - *Number of components*: at least 2, at most the number of samples
      minus 2. Above the UMAP plot and the final
      plot you choose which dimension is shown on the x and on the y axis
@@ -164,15 +173,24 @@ the settings of a step.
      (default), manhattan, chebyshev, canberra, cosine or correlation; the
      help text (ⓘ) says when to use each.
    - *Random seed*: see [Reproducibility](#6-reproducibility).
-6. **HDBSCAN** (finding groups). Set the minimum cluster size and the other
+7. **HDBSCAN** (finding groups). Set the minimum cluster size and the other
    settings, and press Submit. *Min. samples* is how many close neighbours
    a sample needs to lie in a dense region (scikit-learn's `min_samples`),
    not a minimum cluster size: higher values mark more samples as noise.
-7. **Results.**
+8. **Results.**
    - The final plot: **colour** = your label, **marker shape** = the cluster
      found by HDBSCAN (*noise* = samples that fit no cluster; they have a
-     black border). The settings used, including the seed, are printed
-     below the plot.
+     black border). The settings used, including the scaling and the seed,
+     are printed below the plot.
+   - *Clustering Metrics* (box under the final plot): each cluster's size,
+     share and average HDBSCAN membership strength (0 to 1); the
+     **silhouette score** (from −1 to 1, higher = better separated; computed
+     on the UMAP dimensions HDBSCAN used, without noise; it favours round
+     clusters), overall and per cluster; and how well the clusters match the
+     groups of the label chosen for the colours: **adjusted Rand index** and
+     **adjusted mutual information** (1 = exact match, 0 = chance; noise
+     counts as one more cluster), with a table of samples per cluster and
+     group. The .txt report lists these values too.
    - Both plots are the biggest square that fits on the screen. At first
      both axes cover an equally long range, so distances look right; you
      can then zoom freely (drag a box; double-click to go back).
@@ -201,8 +219,8 @@ the settings of a step.
      `HDBSCAN probability`, then the UMAP coordinates (`UMAP1`, `UMAP2`, …).
      Three buttons download it as **.xlsx** or **.csv**, and a **.txt
      report** of every step and setting (file, threshold, pretreatment,
-     UMAP and HDBSCAN parameters including the seed, results, package
-     versions), e.g. for a lab notebook or the methods section of a paper.
+     scaling, UMAP and HDBSCAN parameters including the seed, results and
+     clustering metrics, package versions), e.g. for a lab notebook or the methods section of a paper.
      Below them, **plot images** of the UMAP plot and the final plot, as
      **.svg** (vector graphic: stays sharp at any size, for papers and
      posters) or **.png** (normal picture, for slides and e-mails), 1500 x
@@ -229,7 +247,7 @@ are hidden until you press Submit under the pretreatment again.
 ## 5. Method
 
 ```
-data file → negatives set to 0 → row normalisation + threshold (optional) → SpImp → StandardScaler → UMAP → HDBSCAN
+data file → negatives set to 0 → row normalisation + threshold (optional) → SpImp → scaling (a choice; none by default) → UMAP → HDBSCAN
 ```
 
 **Row normalisation and threshold.** Each sample is normalised to a total of
@@ -252,8 +270,23 @@ where
 
 A variable present in every sample gets weight $\log_{10}(1) = 0$.
 
-**StandardScaler.** Before UMAP, every variable is scaled to mean 0 and
-standard deviation 1.
+**Scaling (a choice).** Before UMAP, each variable can be scaled:
+
+- *None* (default): the data go to UMAP as they are.
+- *Mean-centring*: each variable minus its mean. This changes only the cosine
+  and correlation distances; euclidean, manhattan and chebyshev distances
+  stay the same.
+- *Pareto*: each variable minus its mean, divided by the square root of its
+  standard deviation.
+- *Standard* (scikit-learn's StandardScaler): each variable gets mean 0 and
+  standard deviation 1.
+
+The SpImp weight $w_j$ is a constant factor on variable $j$. StandardScaler
+divides each variable by its own standard deviation, which contains the same
+factor, so the weights cancel: after StandardScaler only the variables with
+weight 0 (removed) still differ from the data without SpImp. Pareto keeps
+$\sqrt{w_j}$, mean-centring and no scaling keep $w_j$ in full. (Until
+November 2026 the app always applied StandardScaler.)
 
 **UMAP** (Uniform Manifold Approximation and Projection,
 [umap-learn](https://umap-learn.readthedocs.io)) places the samples on a map
@@ -283,6 +316,9 @@ how many groups to expect, and marks samples that fit no group as noise.
   groups of samples, but their numbers changed (e.g. class 1 is now class
   0). To reproduce a figure made before, use the earlier version of the
   app with its own `requirements.txt` (git history).
+- **Scaling and distance (November 2026).** The default scaling is now
+  *None* (was always StandardScaler) and the default UMAP distance 0.1 (was
+  0.5). To repeat an earlier analysis, choose *Standard* and distance 0.5.
 
 ---
 
