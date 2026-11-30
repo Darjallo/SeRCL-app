@@ -6,9 +6,8 @@
 # results. To upgrade, change one version at a time and run the tests
 # (python -m pytest): the reference tests show whether results changed.
 #
-# Python: use 3.14 (supported until October 2030). numpy 2.5 needs 3.12 or
-# newer; in November 2026 scikit-learn, matplotlib and umap-learn did not
-# list Python 3.15 yet.
+# Python: use 3.14 (supported until October 2030). In November 2026
+# scikit-learn, matplotlib and umap-learn did not list Python 3.15 yet.
 
 # App and plots
 streamlit==1.67.0
@@ -17,7 +16,12 @@ matplotlib==3.11.2      # colour palette and colour checks
 pyparsing==3.3.3        # used by matplotlib
 
 # Data
-numpy==2.5.5
+# numpy: keep 2.3.x for now. With numpy 2.4 or newer, scikit-learn 1.9.1's
+# HDBSCAN crashes when cluster_selection_epsilon is above 0 ("only
+# 0-dimensional arrays can be converted to Python scalars"): numpy 2.4 made
+# an old warning an error. tests/test_hdbscan.py checks this; move numpy up
+# only when that test passes with the newer version.
+numpy==2.3.5
 pandas==3.1.1
 openpyxl==3.1.5         # reading .xlsx files
 
