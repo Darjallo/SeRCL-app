@@ -191,9 +191,10 @@ the settings of a step.
      **adjusted mutual information** (1 = exact match, 0 = chance; noise
      counts as one more cluster), with a table of samples per cluster and
      group. The .txt report lists these values too.
-   - Both plots are the biggest square that fits on the screen. At first
-     both axes cover an equally long range, so distances look right; you
-     can then zoom freely (drag a box; double-click to go back).
+   - Both plots are 16:9 rectangles as wide as the page (on a low screen
+     they shrink to fit its height). In the first view one unit is about
+     equally long on both axes, so distances look right; you can then zoom
+     freely (drag a box; double-click to go back).
    - Every group gets its own colour: up to 10 groups the usual 10
      colours, up to 34 a larger palette, and above 34 colours taken
      evenly from a colour scale. Up to 40 clusters each get their own
@@ -203,7 +204,7 @@ the settings of a step.
      says so.
    - Long legends get a smaller font (from 13 entries on). If a legend is
      still too long for the plot in the app, it can be scrolled; the saved
-     images show all entries.
+     images show up to 45 entries per legend.
    - *Colour as gradient*: offered when the label is a number column
      (e.g. year). The points are coloured along one colour scale with a
      colour bar, instead of one colour per value. Custom colours do not
@@ -223,8 +224,9 @@ the settings of a step.
      clustering metrics, package versions), e.g. for a lab notebook or the methods section of a paper.
      Below them, **plot images** of the UMAP plot and the final plot, as
      **.svg** (vector graphic: stays sharp at any size, for papers and
-     posters) or **.png** (normal picture, for slides and e-mails), 1500 x
-     1500 px on a white background, in two boxes:
+     posters) or **.png** (normal picture, for slides and e-mails), 16:9
+     (2400 x 1350 px for .png) on a white background, with exactly equal
+     scales on both axes, in two boxes:
      - *2D images*: with the x and y axes chosen above each plot, as first
        drawn (not zoomed); always available, also while 3D view is on.
      - *3D images*: for plots shown in *3D view*, from the angle you turned

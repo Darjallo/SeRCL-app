@@ -377,5 +377,5 @@ def test_image_buttons_offer_2d_always_and_3d_while_shown(uploaded):
     page_2d, page_3d = image_button_pages(at)
     assert '"scatter3d"' not in page_2d and " disabled>" not in page_2d
     assert '"scatter3d"' in page_3d and page_3d.count(" disabled>") == 2   # UMAP row
-    assert '"SeRCL_final_plot_3D"' in page_3d and '"square-plot-final"' in page_3d
+    assert '"SeRCL_final_plot_3D"' in page_3d and '"wide-plot-final"' in page_3d
     assert not any(":gray[**3D images**" in md.value for md in at.markdown)

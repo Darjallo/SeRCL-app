@@ -45,6 +45,22 @@ MARKERS_3D = ["circle", "square", "diamond", "cross", "x",
 # Marker size in 3D plots (the 2D plots use 20): 3D markers look bigger
 MARKER_SIZE_3D = 10
 
+# The UMAP and final plots are 16:9 rectangles. Their legends, axis titles
+# and (final plot) settings text have fixed sizes in pixels, so the drawing
+# area inside has a width / height ratio that depends on the plot's size
+# (measured Dec 2026, width / height of the drawing area):
+#   UMAP plot:  1.82 (1920 px window), 1.84 (1400 px), 1.91 (1000 px),
+#               1.82 (saved image, drawn at 1600 x 900)
+#   final plot: 1.99 (1920 px window), 2.17 (1400 px), 2.68 (1000 px),
+#               2.01 (saved image)
+# The first view on screen uses these ratios for usual desktop windows, so
+# one unit is about equally long on both axes (within about 4 % from 1400
+# to 1920 px). Saved images get exactly equal scales: the image buttons
+# measure the drawing area at the image size and set the axes from the
+# data extent stored in layout.meta (src/export.py).
+UMAP_DRAWING_RATIO = 1.84
+FINAL_DRAWING_RATIO = 2.08
+
 # SpImp plot: titles of the two panels and their font size (pixels)
 SPIMP_PANEL_TITLES = ("Before SpImp", "After SpImp")
 SPIMP_PANEL_TITLE_SIZE = 16
@@ -52,8 +68,8 @@ SPIMP_PANEL_TITLE_SIZE = 16
 # Legend font size by number of entries: (up to this many entries, size).
 # Long legends get a smaller font so they still fit next to the plot, also
 # in saved images; longer ones get LEGEND_FONT_MIN (note 12).
-LEGEND_FONT_STEPS = [(12, 24), (20, 18), (30, 14)]
-LEGEND_FONT_MIN = 12
+LEGEND_FONT_STEPS = [(12, 24), (20, 18), (30, 14), (40, 12)]
+LEGEND_FONT_MIN = 10
 
 
 def sorted_unique(values):
@@ -159,8 +175,8 @@ def legend_font_size(n_entries):
 
     Up to 12 entries keep the large font (24 px). Longer legends get a
     smaller font, so they still fit next to the plot, also in saved images
-    (1500 x 1500 px). In the app, a legend that is still too long can be
-    scrolled.
+    (drawn at 1600 x 900: 45 entries fit). In the app, a legend that is
+    still too long can be scrolled.
 
     Args:
         n_entries (int): Number of entries in the legend.
@@ -188,33 +204,45 @@ def parameter_lines(title, settings):
     return [f"<b>{title}</b>"] + [f"{name} = {value}" for name, value in settings.items()]
 
 
-def square_fig(x, y):
+def axis_ranges(x, y, ratio):
     """
-    Compute square axis ranges around the points, with 5 % margin.
+    Axis ranges around the points, with 5 % margin, for a drawing area
+    `ratio` times as wide as it is tall.
+
+    The x range is `ratio` times as long as the y range, so in the first
+    view one unit is equally long on both axes and distances look right
+    (zoom stays free afterwards).
+
+    Args:
+        x, y (array-like): Point coordinates.
+        ratio (float): Width / height of the drawing area, e.g.
+            UMAP_DRAWING_RATIO.
+
+    Returns:
+        tuple: (x_range, y_range), each [min, max].
+    """
+    x_min, x_max, y_min, y_max = data_extent(x, y)
+    x_mid, y_mid = (x_min + x_max) / 2, (y_min + y_max) / 2
+    half_y = max((y_max - y_min) / 2, (x_max - x_min) / 2 / ratio) * 1.05
+    half_x = half_y * ratio
+    return [x_mid - half_x, x_mid + half_x], [y_mid - half_y, y_mid + half_y]
+
+
+def data_extent(x, y):
+    """
+    Smallest and largest coordinate on each axis.
+
+    Stored in a 2D figure's layout.meta["extent"], so the image buttons can
+    set exactly equal scales for the size of a saved image (the same
+    formula as axis_ranges, written in JavaScript in src/export.py).
 
     Args:
         x, y (array-like): Point coordinates.
 
     Returns:
-        tuple: (x_range, y_range, x_delta, y_delta, x_max, y_max).
-        x_range and y_range are [min, max] lists of equal length;
-        x_delta and y_delta are 10 % of the data spread.
+        list: [x_min, x_max, y_min, y_max] as plain numbers.
     """
-    x_min, x_max = min(x), max(x)
-    y_min, y_max = min(y), max(y)
-    x_mid = (x_min + x_max)/2
-    y_mid = (y_min + y_max)/2
-
-    x_half = x_mid - x_min
-    y_half = y_mid - y_min
-    bigger = max(x_half, y_half)*1.05
-
-    x_range = [x_mid-bigger, x_mid+bigger]
-    y_range = [y_mid-bigger, y_mid+bigger]
-
-    y_delta = 0.1*(y_max-y_min)
-    x_delta = 0.1*(x_max-x_min)
-    return x_range, y_range, x_delta, y_delta, x_max, y_max
+    return [float(min(x)), float(max(x)), float(min(y)), float(max(y))]
 
 
 def is_3d(fig):
@@ -227,7 +255,7 @@ def equal_ranges(*coordinates):
     Axis ranges of equal length around the points, with 5 % margin.
 
     The axis with the largest spread sets the length, so in the first view
-    a distance looks the same along every axis (like square_fig, for any
+    a distance looks the same along every axis (like axis_ranges, for any
     number of axes).
 
     Args:
@@ -391,11 +419,12 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
     else:
         fig.add_trace(go.Scatter(x=x, y=y, **points))
 
-    # No fixed size: the app shows the plot as the biggest square that fits
-    # the screen (To-Do 3.4). White background and black text, like the
-    # final plot, so a saved image looks the same in the light and the dark
-    # theme of the app.
-    fig.update_layout(autosize=True, paper_bgcolor="white", plot_bgcolor="white",
+    # No fixed size: the app shows the plot as a 16:9 rectangle as wide as
+    # the page. White background and black text, like the final plot, so a
+    # saved image looks the same in the light and the dark theme of the app.
+    # Top margin 40 px: the plot has no title (Plotly reserves 100 px)
+    fig.update_layout(autosize=True, margin=dict(t=40),
+                      paper_bgcolor="white", plot_bgcolor="white",
                       font=dict(color="black"))
     # Legend of the known groups, right of the plot (placed in pixels, so
     # entries never overlap).
@@ -406,8 +435,9 @@ def dim_red_visual(x, y, groups, custom_colours=None, colour_values=None,
         fig.update_layout(scene=scene_layout(x, y, z, (x_title, y_title, z_title)))
     else:
         # Free zoom (To-Do 3.4): the axes are not locked to each other. The
-        # first view still has equally long ranges on both axes.
-        x_range, y_range, _, _, _, _ = square_fig(x, y)
+        # first view has the same scale on both axes.
+        x_range, y_range = axis_ranges(x, y, UMAP_DRAWING_RATIO)
+        fig.update_layout(meta={"extent": data_extent(x, y)})
         fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False,
                          range=x_range, title_text=x_title)
         fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False,
@@ -535,8 +565,9 @@ def clustering_visual(x, y, groups, categories, hover_texts,
             xaxis_title=dict(text=x_title, font=dict(size=18, color="black")),
             yaxis_title=dict(text=y_title, font=dict(size=18, color="black")))
         # Free zoom (To-Do 3.4): the axes are not locked to each other. The
-        # first view still has equally long ranges on both axes.
-        x_range, y_range, _, _, _, _ = square_fig(x, y)
+        # first view has the same scale on both axes.
+        x_range, y_range = axis_ranges(x, y, FINAL_DRAWING_RATIO)
+        fig.update_layout(meta={"extent": data_extent(x, y)})
         fig.update_xaxes(showgrid=False, zeroline=False, showticklabels=False, range=x_range)
         fig.update_yaxes(showgrid=False, zeroline=False, showticklabels=False, range=y_range)
 
@@ -545,16 +576,18 @@ def clustering_visual(x, y, groups, categories, hover_texts,
     # the data.
     fig.update_layout(
         showlegend=True,
-        # Left legend: HDBSCAN classes (marker shape)
-        legend=dict(x=-0.02, y=1, xanchor='right', yanchor='top',
+        # Left legend: HDBSCAN classes (marker shape); far enough left that a
+        # long legend does not cover the y axis title
+        legend=dict(x=-0.06, y=1, xanchor='right', yanchor='top',
                     font=dict(size=legend_font_size(len(clusters)), color="black")),
         # Right legend: known groups (marker colour)
         legend2=dict(x=1.02, y=1, xanchor='left', yanchor='top',
                      font=dict(size=legend_font_size(len(unique_groups)), color="black")),
-        margin=dict(b=200),  # room for the axis title and parameter text below the plot
-        # No fixed size: the app shows the plot as the biggest square that
-        # fits the screen (To-Do 3.4). Images are saved at a fixed size
-        # (src/export.py).
+        # Bottom: room for the axis title and parameter text below the plot;
+        # top: 40 px, as the plot has no title (Plotly reserves 100 px)
+        margin=dict(b=200, t=40),
+        # No fixed size: the app shows the plot as a 16:9 rectangle as wide
+        # as the page. Images are saved at a fixed 16:9 size (src/export.py).
         autosize=True,
         plot_bgcolor="white",  # Background color of the plot area
         paper_bgcolor="white",  # Background color of the paper

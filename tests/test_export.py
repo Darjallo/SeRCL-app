@@ -119,12 +119,12 @@ def test_report_lists_sections_and_values():
 
 
 def test_camera_icon_saves_an_svg_with_the_file_name():
-    """The camera icon of a plot saves an SVG, 1500 x 1500 px unless size=None."""
+    """The camera icon saves an SVG, drawn at 1600 x 900 (16:9) and scaled 1.5 times, unless size=None."""
     config = ex.plot_config("SeRCL_final_plot")
 
     assert config["responsive"] is True
     assert config["toImageButtonOptions"] == {
-        "format": "svg", "filename": "SeRCL_final_plot", "width": 1500, "height": 1500}
+        "format": "svg", "filename": "SeRCL_final_plot", "width": 1600, "height": 900, "scale": 1.5}
     assert "width" not in ex.plot_config("SeRCL_SpImp_plot", size=None)["toImageButtonOptions"]
 
 
@@ -132,7 +132,7 @@ def test_image_buttons_offer_svg_and_png_for_each_plot():
     """One SVG and one PNG button per plot; the page holds each figure and file name."""
     umap_fig = go.Figure(go.Scatter(x=[1, 2], y=[3, 4], name="Köln"))
     final_fig = go.Figure(go.Scatter(x=[5, 6], y=[7, 8], name="class 0"))
-    page = ex.image_buttons_html([("UMAP plot", "SeRCL_UMAP_plot", umap_fig, "square-plot-umap"),
+    page = ex.image_buttons_html([("UMAP plot", "SeRCL_UMAP_plot", umap_fig, "wide-plot-umap"),
                                   ("Final plot", "SeRCL_final_plot", final_fig, None)])
 
     for label in ("UMAP plot (.svg)", "UMAP plot (.png)",
@@ -140,17 +140,18 @@ def test_image_buttons_offer_svg_and_png_for_each_plot():
         assert label in page
     assert umap_fig.to_json() in page and final_fig.to_json() in page
     assert '["SeRCL_UMAP_plot", "SeRCL_final_plot"]' in page
-    assert 'const PAGE_KEYS = ["square-plot-umap", null];' in page
-    assert "const SIZE = 1500;" in page
+    assert 'const PAGE_KEYS = ["wide-plot-umap", null];' in page
+    assert "const WIDTH = 1600;" in page and "const HEIGHT = 900;" in page
+    assert "const SCALE = 1.5;" in page
     for placeholder in ("__BUTTONS__", "__FIGURES__", "__FILE_NAMES__",
-                        "__PAGE_KEYS__", "__SIZE__"):
+                        "__PAGE_KEYS__", "__WIDTH__", "__HEIGHT__", "__SCALE__"):
         assert placeholder not in page
 
 
 def test_plots_without_a_figure_get_greyed_out_buttons():
     """A plot with figure None (e.g. not shown in 3D) gets disabled buttons."""
     fig = go.Figure(go.Scatter(x=[1], y=[1]))
-    page = ex.image_buttons_html([("UMAP plot", "SeRCL_UMAP_plot_3D", None, "square-plot-umap"),
+    page = ex.image_buttons_html([("UMAP plot", "SeRCL_UMAP_plot_3D", None, "wide-plot-umap"),
                                   ("Final plot", "SeRCL_final_plot_3D", fig, None)])
 
     assert 'aria-label="UMAP plot (.svg)" disabled>' in page
@@ -162,10 +163,24 @@ def test_plots_without_a_figure_get_greyed_out_buttons():
 def test_3d_images_use_the_angle_shown_in_the_app():
     """The page reads the camera of the plot in the app and puts it in the saved figure."""
     page = ex.image_buttons_html(
-        [("UMAP plot", "SeRCL_UMAP_plot", go.Figure(), "square-plot-umap")])
+        [("UMAP plot", "SeRCL_UMAP_plot", go.Figure(), "wide-plot-umap")])
 
     assert '".st-key-" + key + " .js-plotly-plot"' in page
     assert "figure.layout.scene.camera = " in page
+
+
+def test_2d_images_get_equal_scales_at_the_image_size():
+    """
+    Before saving, the page draws a 2D figure off screen at the image size,
+    measures the drawing area and sets the axes from layout.meta.extent with
+    the same formula as visual.axis_ranges (5 % margin).
+    """
+    page = ex.image_buttons_html([("Final plot", "SeRCL_final_plot", go.Figure(), None)])
+
+    for expected in ("figure.layout.meta.extent", "width: WIDTH, height: HEIGHT, scale: SCALE",
+                     "holder._fullLayout._size", "* 1.05",
+                     "await setEqualScales(plotly, figure);"):
+        assert expected in page, expected
 
 
 def test_text_in_a_plot_cannot_break_the_image_buttons():

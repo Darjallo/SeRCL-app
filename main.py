@@ -43,35 +43,37 @@ LOGO_WIDTH_PX = 360
 TITLE_HTML = ("Pipeline for Feature <b>Se</b>lection, Dimension <b>R</b>eduction "
               "and <b>Cl</b>ustering")
 
-# The UMAP plot and the final plot are shown as the biggest square that fits
-# both the page width and the screen height (To-Do 3.4). Streamlit does not
-# tell Python how big the screen is, so the browser sizes them with CSS:
-# the plots sit in containers whose key starts with "square-plot".
-SQUARE_PLOT_CSS = """
+# The UMAP plot and the final plot are 16:9 rectangles as wide as the page;
+# on a low or very wide screen they shrink to fit 85 % of the screen height
+# and stay 16:9 (centred). Streamlit does not tell Python how big the
+# screen is, so the browser sizes them with CSS: the plots sit in
+# containers whose key starts with "wide-plot". (Square until Dec 2026.)
+WIDE_PLOT_CSS = """
 <style>
-[class*="st-key-square-plot"] {
-    width: min(100%, 85vh) !important;
+[class*="st-key-wide-plot"] {
+    width: min(100%, calc(85vh * 16 / 9)) !important;
+    margin-inline: auto;
 }
-[class*="st-key-square-plot"] [data-testid="stPlotlyChart"] {
+[class*="st-key-wide-plot"] [data-testid="stPlotlyChart"] {
     width: 100% !important;
     height: auto !important;  /* Streamlit sets a fixed height of 450 px */
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 16 / 9;
 }
 /* The boxes around the chart also get 450 px (Streamlit 1.67); without
-   this, the square chart is cut off and scrolls inside them */
-[class*="st-key-square-plot"] [data-testid="stElementContainer"],
-[class*="st-key-square-plot"] [data-testid="stFullScreenFrame"] {
+   this, the chart is cut off and scrolls inside them */
+[class*="st-key-wide-plot"] [data-testid="stElementContainer"],
+[class*="st-key-wide-plot"] [data-testid="stFullScreenFrame"] {
     height: auto !important;
     flex: 0 0 auto !important;
 }
-[class*="st-key-square-plot"] [data-testid="stPlotlyChart"] > div,
-[class*="st-key-square-plot"] .js-plotly-plot {
+[class*="st-key-wide-plot"] [data-testid="stPlotlyChart"] > div,
+[class*="st-key-wide-plot"] .js-plotly-plot {
     width: 100% !important;
     height: 100% !important;
 }
 </style>
 """
-st.markdown(SQUARE_PLOT_CSS, unsafe_allow_html=True)
+st.markdown(WIDE_PLOT_CSS, unsafe_allow_html=True)
 
 # File names of the plot images, saved with the camera icon of a plot or
 # the image buttons in the download section (without extension)
@@ -82,10 +84,10 @@ FINAL_IMAGE_FILE = "SeRCL_final_plot"
 IMAGE_3D_SUFFIX = "_3D"
 
 # Keys of the containers around the UMAP and final plots. They start with
-# "square-plot" (see SQUARE_PLOT_CSS); the image buttons use them to find
-# the plots on the page and save a 3D plot from the angle shown.
-UMAP_PLOT_KEY = "square-plot-umap"
-FINAL_PLOT_KEY = "square-plot-final"
+# "wide-plot" (see WIDE_PLOT_CSS); the image buttons use them to find the
+# plots on the page and save a 3D plot from the angle shown.
+UMAP_PLOT_KEY = "wide-plot-umap"
+FINAL_PLOT_KEY = "wide-plot-final"
 
 # Rows shown at once by a short table (more rows scroll)
 SHORT_TABLE_ROWS = 6
@@ -434,7 +436,8 @@ def plot_image_sections(umap_figures, final_figures):
     images_3d = [(label, file_name + IMAGE_3D_SUFFIX, fig_3d, key)
                  for label, file_name, (_, fig_3d), key in plots]
     any_3d = any(fig is not None for _, _, fig, _ in images_3d)
-    size = f"{ex.IMAGE_SIZE_PX} x {ex.IMAGE_SIZE_PX} px"
+    width, height = (round(side * ex.IMAGE_SCALE) for side in ex.IMAGE_SIZE_PX)
+    size = f"{width} x {height} px"
     # The page with the buttons comes from the app itself (no user HTML),
     # and it must reach the app page to use its plotly.js: st.iframe fits
     height = ex.image_buttons_height(len(plots))

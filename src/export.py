@@ -31,7 +31,12 @@ SCALING_DESCRIPTIONS = {
 }
 
 # Plot images: width and height in pixels, and the formats offered
-IMAGE_SIZE_PX = 1500
+# Plot images are 16:9, like the plots in the app. They are drawn at
+# IMAGE_SIZE_PX, so the text has about the same size relative to the plot
+# as on the screen, and a PNG is saved IMAGE_SCALE times as large:
+# 2400 x 1350 px. (An SVG is a vector graphic: sharp at any size.)
+IMAGE_SIZE_PX = (1600, 900)
+IMAGE_SCALE = 1.5
 IMAGE_FORMATS = ("svg", "png")
 
 
@@ -217,7 +222,7 @@ def plot_config(file_name, size=IMAGE_SIZE_PX):
 
     Args:
         file_name (str): File name of the image, without extension.
-        size (int or None): Width and height of the image in pixels. None
+        size (tuple or None): (width, height) of the image in pixels. None
             saves the plot at its size on the screen.
 
     Returns:
@@ -225,7 +230,7 @@ def plot_config(file_name, size=IMAGE_SIZE_PX):
     """
     image = {"format": "svg", "filename": file_name}
     if size:
-        image.update(width=size, height=size)
+        image.update(width=size[0], height=size[1], scale=IMAGE_SCALE)
     return {"responsive": True, "toImageButtonOptions": image}
 
 
@@ -251,11 +256,11 @@ def image_buttons_html(plots, size=IMAGE_SIZE_PX):
     Args:
         plots (list[tuple]): (label, file_name, figure, page_key) for each
             plot, e.g. ("Final plot", "SeRCL_final_plot", fig,
-            "square-plot-final"). The label names the plot; the file name
+            "wide-plot-final"). The label names the plot; the file name
             has no extension; figure None greys out the plot's buttons;
             page_key is the key of the st.container around the plot in the
             app (None: not needed).
-        size (int): Width and height of the images in pixels.
+        size (tuple): (width, height) of the images in pixels.
 
     Returns:
         str: A small HTML page for st.iframe.
@@ -282,7 +287,9 @@ def image_buttons_html(plots, size=IMAGE_SIZE_PX):
             .replace("__FIGURES__", figures.replace("</", "<\\/"))
             .replace("__FILE_NAMES__", file_names.replace("</", "<\\/"))
             .replace("__PAGE_KEYS__", page_keys.replace("</", "<\\/"))
-            .replace("__SIZE__", str(int(size))))
+            .replace("__WIDTH__", str(int(size[0])))
+            .replace("__HEIGHT__", str(int(size[1])))
+            .replace("__SCALE__", str(IMAGE_SCALE)))
 
 
 IMAGE_BUTTONS_TEMPLATE = """<!doctype html>
@@ -311,7 +318,9 @@ __BUTTONS__
 const FIGURES = __FIGURES__;
 const FILE_NAMES = __FILE_NAMES__;
 const PAGE_KEYS = __PAGE_KEYS__;
-const SIZE = __SIZE__;
+const WIDTH = __WIDTH__;
+const HEIGHT = __HEIGHT__;
+const SCALE = __SCALE__;
 const message = document.getElementById("message");
 const CAMERA_HINT = "Use the camera icon at the top right of the plot instead.";
 
@@ -383,7 +392,40 @@ function shownCamera(index) {
   } catch (error) { return undefined; }
 }
 
-function saveImage(button) {
+// A 2D plot: set the axes so that one unit is equally long on both axes in
+// the saved image. The legends and texts have fixed pixel sizes, so the
+// drawing area's shape depends on the image size: draw the figure once,
+// off screen, at that size and measure it. The axes then cover the data
+// extent (layout.meta.extent) with 5 % margin, as visual.axis_ranges does.
+async function setEqualScales(plotly, figure) {
+  const extent = figure.layout && figure.layout.meta && figure.layout.meta.extent;
+  if (!extent || figure.layout.scene) return;  // 3D plots keep their own axes
+  const page = window.parent.document;  // where plotly.js can measure text
+  const holder = page.createElement("div");
+  holder.style.cssText = "position: absolute; left: -10000px; top: 0;";
+  page.body.appendChild(holder);
+  try {
+    const layout = Object.assign({}, figure.layout,
+                                 {width: WIDTH, height: HEIGHT, autosize: false});
+    await plotly.newPlot(holder, figure.data, layout, {staticPlot: true});
+    const area = holder._fullLayout._size;
+    const ratio = area.w / area.h;
+    const [xMin, xMax, yMin, yMax] = extent;
+    const halfY = Math.max((yMax - yMin) / 2, (xMax - xMin) / 2 / ratio) * 1.05;
+    const halfX = halfY * ratio;
+    const xMid = (xMin + xMax) / 2;
+    const yMid = (yMin + yMax) / 2;
+    figure.layout.xaxis = Object.assign({}, figure.layout.xaxis,
+                                        {range: [xMid - halfX, xMid + halfX]});
+    figure.layout.yaxis = Object.assign({}, figure.layout.yaxis,
+                                        {range: [yMid - halfY, yMid + halfY]});
+  } finally {
+    plotly.purge(holder);
+    holder.remove();
+  }
+}
+
+async function saveImage(button) {
   const plotly = pagePlotly();
   if (!plotly) {
     message.textContent = "The image cannot be made here. " + CAMERA_HINT;
@@ -397,12 +439,15 @@ function saveImage(button) {
     figure.layout.scene.camera = JSON.parse(JSON.stringify(camera));
   }
   message.textContent = "";
-  plotly.downloadImage(figure, {
-    format: button.dataset.format, width: SIZE, height: SIZE,
-    filename: FILE_NAMES[index],
-  }).catch(() => {
+  try {
+    await setEqualScales(plotly, figure);
+    await plotly.downloadImage(figure, {
+      format: button.dataset.format, width: WIDTH, height: HEIGHT, scale: SCALE,
+      filename: FILE_NAMES[index],
+    });
+  } catch (error) {
     message.textContent = "The image could not be made. " + CAMERA_HINT;
-  });
+  }
 }
 
 for (const button of document.querySelectorAll("button")) {

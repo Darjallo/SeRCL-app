@@ -156,6 +156,37 @@ def test_spimp_plot_titles():
     assert all(fig.layout.title.font.size > panel.font.size for panel in panels)
 
 
+def test_axis_ranges_give_equal_scales_for_the_drawing_area():
+    """
+    The x range is `ratio` times the y range, so one unit is equally long on
+    both axes in a drawing area `ratio` times as wide as tall; all points
+    fit with 5 % margin, and ratio 1 gives the old square ranges.
+    """
+    x, y = [0.0, 4.0], [0.0, 1.0]
+    for ratio in (1.0, 2.0, 2.4):
+        (x0, x1), (y0, y1) = v.axis_ranges(x, y, ratio)
+        assert np.isclose((x1 - x0) / (y1 - y0), ratio)
+        assert x0 < 0 and x1 > 4 and y0 < 0 and y1 > 1
+    assert np.allclose(v.axis_ranges(x, y, 1.0), [[-0.1, 4.1], [-1.6, 2.6]])
+
+
+def test_2d_plots_use_the_drawing_ratio_and_store_the_data_extent():
+    """
+    The first view of the 16:9 plots uses their drawing-area ratio, and the
+    data extent is stored for the image buttons (exactly equal scales in
+    saved images). 3D plots have no extent.
+    """
+    x, y = np.array([0.0, 4.0, 1.0, 2.0, 3.0, 2.0]), np.array([0.0, 1.0, 0.5, 0.2, 0.8, 0.4])
+    for fig, ratio in ((v.dim_red_visual(x, y, GROUPS), v.UMAP_DRAWING_RATIO),
+                       (v.clustering_visual(x=x, y=y, groups=GROUPS, categories=CATEGORIES,
+                                            hover_texts=[f"S{i}" for i in range(6)]),
+                        v.FINAL_DRAWING_RATIO)):
+        x_range, y_range = fig.layout.xaxis.range, fig.layout.yaxis.range
+        assert np.isclose((x_range[1] - x_range[0]) / (y_range[1] - y_range[0]), ratio)
+        assert fig.layout.meta["extent"] == [0.0, 4.0, 0.0, 1.0]
+    assert not final_plot_3d().layout.meta
+
+
 def test_up_to_40_clusters_never_share_a_shape():
     """40 clusters get 40 different marker shapes (note 12); the 41st starts again."""
     markers = v.cluster_markers(list(range(41)))
@@ -172,7 +203,8 @@ def test_first_marker_shapes_are_unchanged():
 
 
 @pytest.mark.parametrize("n_entries, size", [
-    (1, 24), (12, 24), (13, 18), (20, 18), (21, 14), (30, 14), (31, 12), (200, 12)])
+    (1, 24), (12, 24), (13, 18), (20, 18), (21, 14), (30, 14), (31, 12), (40, 12),
+    (41, 10), (200, 10)])
 def test_legend_font_size(n_entries, size):
     """Long legends get a smaller font (note 12)."""
     assert v.legend_font_size(n_entries) == size
@@ -188,12 +220,12 @@ def test_long_legends_get_a_smaller_font():
     assert fig.layout.legend2.font.size == 14
     assert fig.layout.legend.font.size == 24
     umap_fig = v.dim_red_visual(np.arange(45), np.arange(45), list(range(45)))
-    assert umap_fig.layout.legend.font.size == 12
+    assert umap_fig.layout.legend.font.size == 10
 
 
 def test_legend_symbols_shrink_with_the_font():
     """Legend symbols: 20 px, but not larger than a smaller legend font."""
-    assert [v.legend_marker_size(n) for n in (3, 15, 25, 45)] == [20, 18, 14, 12]
+    assert [v.legend_marker_size(n) for n in (3, 15, 25, 35, 45)] == [20, 18, 14, 12, 10]
 
 
 # 3D plots (note 3) ---------------------------------------------------------
