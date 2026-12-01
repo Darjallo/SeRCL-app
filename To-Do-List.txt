@@ -1,11 +1,5 @@
 SeRCL dashboard - To-Do list
 ============================
-Updated 30 Nov 2026. Open tasks first, then the tasks already done.
-
-"Note N" is the number of a point in the colleague's review notes
-(Dashboard notes.docx); "To-Do 3.N" is the number a task had in the
-earlier version of this list. Comments in the code use both.
-
 
 OPEN TASKS
 ==========
@@ -19,13 +13,6 @@ OPEN TASKS
 2. App version number in the report
     The report of all settings has no app version number (the app has
     none); add one with the first release.
-
-3. Move numpy up again (after a scikit-learn fix)
-   numpy is pinned to 2.3.5: with numpy 2.4 or newer, scikit-learn
-   1.9.1's HDBSCAN crashes when cluster_selection_epsilon is above 0
-   (done task 48). When a new scikit-learn is out, check its release notes
-   for a fix of HDBSCAN's epsilon step (_tree.pyx, traverse_upwards), then
-   try the newer numpy: tests/test_hdbscan.py must pass.
 
 
 DONE TASKS
@@ -382,3 +369,24 @@ Oldest first. Format: number: title [Done] - commit, then the details.
     seeds, and all tests and reference results pass.
     tests/test_hdbscan.py keeps one of the crashing maps. Moving numpy up
     again: open task 3.
+
+49: UMAP and final plots as 16:9 rectangles [Done] - 19d4018
+    The square plots (done task 24) were limited by the screen height, so
+    on a wide screen they left about half of the page empty. Both plots
+    are now 16:9 and as wide as the page; on a low or very wide screen
+    they shrink to fit 85 % of the screen height and stay 16:9 (centred).
+    Free zoom stays. The legends, axis titles and settings text have
+    fixed pixel sizes, so the drawing area inside the frame changes shape
+    with the size (measured: UMAP 1.82-1.91, final plot 1.99-2.68 from a
+    1920 to a 1000 px window). The first view on screen uses 1.84 (UMAP)
+    and 2.08 (final plot), so one unit is about equally long on both axes
+    (within about 4 % from 1400 to 1920 px). Saved images get exactly
+    equal scales: before saving, the page draws the figure at the image
+    size, measures the drawing area and sets the axes from the data
+    extent. Images are 16:9, drawn at 1600 x 900 (text as large, relative
+    to the plot, as on screen) and saved 1.5 times as large: PNG 2400 x
+    1350 px (was 1500 x 1500). Also: the top margin is 40 px (the plots
+    have no title; Plotly reserved 100 px); legends with more than 40
+    entries get a 10 px font, so up to 45 entries fit in a saved image;
+    the cluster legend of the final plot moved a little further left, so
+    a long legend no longer covers the y axis title.
