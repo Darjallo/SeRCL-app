@@ -1,0 +1,68 @@
+# How to cite this software (Citation File Format, https://citation-file-format.github.io).
+# GitHub reads this file and shows a "Cite this repository" button with
+# ready-made APA and BibTeX entries.
+#
+# To do when the software or the paper is released:
+# - add "version:" and "date-released:" (YYYY-MM-DD) for the first release;
+# - add a "preferred-citation:" block with the published paper
+#   (type: article, journal, year, volume, doi), so people cite the paper.
+
+cff-version: 1.2.0
+message: >-
+  If you use this software, please cite it as below.
+  A. Nozella and D. Savvateeva contributed equally to this work.
+type: software
+title: >-
+  SeRCL: a flexible and robust pipeline for NMR chemometric feature
+  selection, dimension reduction and clustering
+authors:
+  - family-names: Nozella
+    given-names: A.
+    orcid: "https://orcid.org/0000-0002-9498-3751"
+    affiliation: >-
+      German Federal Institute for Risk Assessment (BfR), Reference Centre
+      Food and Feed Analysis, Berlin, Germany; Department of Pharmacy and
+      Biotechnology, University of Bologna, Italy
+  - family-names: Savvateeva
+    given-names: D.
+    orcid: "https://orcid.org/0000-0002-2650-2063"
+    affiliation: >-
+      German Federal Institute for Risk Assessment (BfR), Reference Centre
+      Food and Feed Analysis, Berlin, Germany
+  - family-names: Riedl
+    given-names: J.
+    orcid: "https://orcid.org/0000-0003-0916-7192"
+    affiliation: >-
+      German Federal Institute for Risk Assessment (BfR), Reference Centre
+      Food and Feed Analysis, Berlin, Germany
+  - family-names: Vergara
+    given-names: F.
+    orcid: "https://orcid.org/0000-0002-7397-2092"
+    affiliation: >-
+      German Federal Institute for Risk Assessment (BfR), Reference Centre
+      Food and Feed Analysis, Berlin, Germany
+  - family-names: Davis
+    given-names: A. J.
+    orcid: "https://orcid.org/0009-0007-5519-4411"
+    affiliation: >-
+      J.F. Blumenbach Institute of Zoology and Anthropology, University of
+      Göttingen, Germany
+abstract: >-
+  SeRCL is an interactive web app for exploring high-dimensional spectral
+  data such as 1H-NMR spectra without programming. It filters noise,
+  applies the SpImp (Species Importance) pretreatment, projects the samples
+  with UMAP and clusters them with HDBSCAN. The pipeline is unsupervised and
+  needs no metadata, which makes it useful for non-targeted authentication
+  and for finding atypical samples.
+keywords:
+  - NMR
+  - chemometrics
+  - metabolomics
+  - non-targeted analysis
+  - food authentication
+  - UMAP
+  - HDBSCAN
+  - unsupervised learning
+license: MIT
+repository-code: "https://github.com/Darjallo/SeRCL-app"
+url: "https://sircl-analytics.streamlit.app/"
