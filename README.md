@@ -36,7 +36,7 @@ Developed at the German Federal Institute for Risk Assessment (BfR).
 ## 1. Use it online
 
 The SeRCL pipeline is available as a web app at
-**https://sircl-analytics.streamlit.app/**. Nothing needs to be installed.
+**https://sercl-analytics.streamlit.app/**. Nothing needs to be installed.
 
 Your data is processed on Streamlit's servers. For confidential data, install
 the app on your own computer instead (next section).
@@ -376,7 +376,9 @@ python -m pytest
 
 On [share.streamlit.io](https://share.streamlit.io): *Create app* → choose
 the GitHub repository, the branch and `main.py` → open **Advanced
-settings** and select **Python 3.14** → *Deploy*. Streamlit installs
+settings** and select **Python 3.14** → *Deploy*. The app's address is
+set under *App URL* (custom subdomain); SeRCL runs at
+`sercl-analytics.streamlit.app`. Streamlit installs
 `requirements.txt` itself and updates the app after every push to that
 branch. The Python version can only be chosen when the app is created:
 to change it later, note the app's address, delete the app and deploy it
