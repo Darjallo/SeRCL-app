@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
+import src.customtools as ct
 import src.forms as f
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -275,39 +276,53 @@ def test_reset_all_colours(uploaded):
 SCALING = "Scaling before UMAP"
 
 
-def test_scaling_is_chosen_once_per_data_set(uploaded):
+def test_scaling_can_be_changed_at_any_time(uploaded):
     """
-    The scaling box offers a choice (default None) until UMAP has run; then
-    it only says which scaler was applied, and the final plot shows it. New
-    data bring the choice back, starting from the scaler used last.
+    Changing the scaler recalculates UMAP at once (no Submit), and hides the
+    final plot until HDBSCAN runs again. Every scaler starts from the
+    unscaled data: the map after None -> Pareto -> Standard is the map
+    calculated directly from the SpImp data with Standard, and going back to
+    None gives the first map again.
     """
-    at = uploaded
-    at.number_input(key=START_COLUMN).set_value(4).run()
-    widget(at.selectbox, MAIN_LABEL).set_value("Group")
-    submit(at, "confirm_form")
-    widget(at.selectbox, "Select an action").set_value("SpImp")
-    submit(at, "data_normalise_form")
+    at = run_to_final_plot(uploaded)
     assert widget(at.selectbox, SCALING).value == "None"
-
-    widget(at.selectbox, SCALING).set_value("Pareto")
-    submit(at, "umap_params")
-    assert not at.exception
-    assert SCALING not in [box.label for box in at.selectbox]
-    assert any("Scaling applied: **Pareto**" in md.value for md in at.markdown)
-    assert at.session_state["umap_scaler"] == "Pareto"
     assert at.session_state["umap_min_dist"] == 0.1   # new default distance
+    unscaled = at.session_state["df_norm"].copy()
+    first_map = at.session_state["df_dimred"].copy()
+
+    for scaler in ("Pareto", "Standard"):
+        widget(at.selectbox, SCALING).set_value(scaler).run()
+        assert not at.exception
+        assert at.session_state["df_norm"].equals(unscaled)   # never overwritten
+        expected = ct.apply_umap(
+            ct.normal(unscaled, scaler), at.session_state["umap_neigh"],
+            at.session_state["umap_min_dist"], at.session_state["umap_ncomp"],
+            at.session_state["umap_metric"], at.session_state["umap_seed"])
+        assert np.array_equal(at.session_state["df_dimred"], expected)
+        assert not np.array_equal(at.session_state["df_dimred"], first_map)
+        assert any("clustering no longer matches" in info.value for info in at.info)
 
     submit(at, "hdbscan_params")
     final_plot = next(chart.proto.spec for chart in at.get("plotly_chart")
                       if "HDBSCAN parameters, step 2" in chart.proto.spec)
-    assert "Scaling = Pareto" in final_plot
+    assert "Scaling = Standard" in final_plot
+
+    widget(at.selectbox, SCALING).set_value("None").run()
+    assert np.array_equal(at.session_state["df_dimred"], first_map)
+
+
+def test_scaling_choice_is_kept_when_the_data_change(uploaded):
+    """After a new threshold the scaling box starts from the scaler used last."""
+    at = run_to_final_plot(uploaded)
+    widget(at.selectbox, SCALING).set_value("Pareto").run()
 
     widget(at.slider, f.THRESHOLD_LABEL).set_value(10)
     submit(at, "threshold")
+    assert SCALING not in [box.label for box in at.selectbox]   # hidden meanwhile
     submit(at, "data_normalise_form")
     assert not at.exception
     assert widget(at.selectbox, SCALING).value == "Pareto"
-    assert any("The map below still uses: Pareto" in c.value for c in at.caption)
+    assert at.session_state["umap_scaler"] == "Pareto"
 
 
 def test_clustering_metrics_box_under_the_final_plot(uploaded):

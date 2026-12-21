@@ -273,41 +273,30 @@ SCALER_NOTES = {
 }
 
 
-def scaling_box(applied=None, in_use=None):
+def scaling_box(current):
     """
     The scaling step before UMAP, in a box above the UMAP parameters.
 
-    Until UMAP has run on the current data, the user chooses a scaler;
-    afterwards the box only says which scaler was applied. The choice comes
-    back when the data change (new file, threshold or feature selection).
-    The choice is applied when Submit under UMAP Parameters is pressed.
+    The user can change the scaler at any time. The choice takes effect at
+    once (no Submit): once a UMAP map is shown, it is recalculated.
 
     Args:
-        applied (str or None): The scaler UMAP ran with on the current data;
-            None shows the choice instead.
-        in_use (str or None): While the choice is shown: the scaler the map
-            below still uses (from earlier data), if any.
+        current (str): The scaler in use, selected when the box appears
+            (again), e.g. after the data changed.
 
     Returns:
-        str: The scaler applied, or the one chosen.
+        str: The scaler chosen, one of customtools.SCALERS.
     """
     with st.container(border=True):
         st.write("#### Scaling")
-        if applied is not None:
-            st.markdown(f"Scaling applied: **{applied}**")
-            st.caption(f"{SCALER_NOTES[applied]} To choose another scaling, change "
-                       "the data (file, threshold or feature selection).")
-            return applied
         st.write(SCALING_TEXT)
-        names = list(SCALER_NOTES)
-        # Start from the scaler used last, if the choice is shown again
-        if SCALER_KEY not in st.session_state and in_use in names:
-            st.session_state[SCALER_KEY] = in_use
-        choice = st.selectbox("Scaling before UMAP", names, key=SCALER_KEY)
+        # Streamlit forgets the choice while the box is hidden
+        if SCALER_KEY not in st.session_state:
+            st.session_state[SCALER_KEY] = current
+        choice = st.selectbox("Scaling before UMAP", list(SCALER_NOTES), key=SCALER_KEY)
         st.caption(SCALER_NOTES[choice])
-        if in_use is not None:
-            st.caption(f"The map below still uses: {in_use}. Press Submit under "
-                       "UMAP Parameters to apply the choice.")
+        st.caption("Changing the scaling recalculates the UMAP map at once, always "
+                   "from the unscaled data.")
         return choice
 
 

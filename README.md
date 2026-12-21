@@ -154,10 +154,10 @@ the settings of a step.
    scaled before UMAP: *None* (default; the SpImp weights are kept),
    *Mean-centring*, *Pareto* or *Standard* (mean 0, standard deviation 1;
    this cancels the SpImp weights, see [Method](#5-method)). Scaling is
-   recommended when the variables have different units. The choice is
-   applied with the first UMAP Submit and then fixed: the box only says which
-   scaling was applied. It comes back when the data change (new file,
-   threshold or feature selection).
+   recommended when the variables have different units. You can change it at
+   any time: once a UMAP map is shown, it is recalculated at once, always
+   from the unscaled data (never on top of the scaling used before). Then
+   press Submit under HDBSCAN to cluster the new map.
 6. **UMAP** (map of the samples). The settings have help texts (ⓘ):
    - *Number of neighbors*: small values show local detail, large values the
      overall structure (at least 2).
@@ -238,7 +238,7 @@ the settings of a step.
      background, also in the app's dark theme, so the images look the
      same on paper.
 
-If you change the UMAP settings after clustering, the final plot is hidden
+If you change the scaling or the UMAP settings after clustering, the final plot is hidden
 until you press Submit under HDBSCAN again, so plot and clusters always match.
 In the same way, if the filtered data change after the pretreatment (a new
 threshold, file or columns), the pretreatment result and all later steps

@@ -122,8 +122,7 @@ DEFAULT_STATES = {
     "umap_min_dist": f.DEFAULT_MIN_DIST,
     "umap_ncomp": 2,
     "umap_metric": 'euclidean',
-    "umap_scaler": None,  # scaler applied at the last UMAP Submit (None = not yet)
-    "scaler_data": None,  # the data that scaler was chosen for
+    "umap_scaler": "None",  # scaling before UMAP, one of ct.SCALERS
     # UMAP uses random numbers. Each session (browser tab)
     # starts with its own random seed; the user can change
     # it in the UMAP form. It is shown on the final plot.
@@ -467,6 +466,9 @@ def run_umap_and_plot(df_norm):
     """
     Scale the data, run UMAP with the current form settings and show the plot.
 
+    The scaling always starts from df_norm, which is never changed, so a new
+    scaler is never applied on top of the one used before.
+
     The embedding is stored in st.session_state["df_dimred"] for HDBSCAN and
     the final plot.
 
@@ -477,7 +479,7 @@ def run_umap_and_plot(df_norm):
         tuple: (figure_2d, figure_3d) of the UMAP plot, for the image
         download; figure_3d is None while the 3D view is off.
     """
-    scaled = scale_umap(df_norm, st.session_state["umap_scaler"] or "None")
+    scaled = scale_umap(df_norm, st.session_state["umap_scaler"])
     embedding = compute_umap(scaled,
                              st.session_state["umap_neigh"],
                              st.session_state["umap_min_dist"],
@@ -564,7 +566,7 @@ def hover_texts():
 def umap_info():
     """The UMAP settings to print below the final plot, {name: value}."""
     return {
-        "Scaling": st.session_state["umap_scaler"] or "None",
+        "Scaling": st.session_state["umap_scaler"],
         "Num of neighbours": st.session_state["umap_neigh"],
         "Distance": st.session_state["umap_min_dist"],
         "Metric": st.session_state["umap_metric"],
@@ -607,7 +609,7 @@ def analysis_report():
         "pretreatment": used.get("pretreatment", "?"),
         "spimp_weight_zero": used.get("spimp_weight_zero", "?"),
         "n_variables": used.get("n_variables", "?"),
-        "scaling": ss["umap_scaler"] or "None",
+        "scaling": ss["umap_scaler"],
         "umap": {
             "n_neighbors": ss["umap_neigh"],
             "min_dist": ss["umap_min_dist"],
@@ -781,22 +783,6 @@ def forget_previous_file():
         st.session_state[key] = DEFAULT_STATES[key]
     st.session_state["step_1_ok"] = False
     st.session_state["show_measurements"] = False  # the new file's first rows
-
-
-def scaler_is_fixed():
-    """
-    True once UMAP has run on the current data with the chosen scaler.
-
-    The scaler is chosen once per data set: after the first UMAP Submit it
-    is fixed, and the choice comes back when the data change (new file,
-    threshold or feature selection).
-
-    Returns:
-        bool
-    """
-    scaled_data = st.session_state["scaler_data"]
-    return (st.session_state["umap_scaler"] is not None and scaled_data is not None
-            and scaled_data.equals(st.session_state["df_norm"]))
 
 
 def pretreatment_matches_data():
@@ -1008,25 +994,14 @@ umap_figures = (None, None)
 if pretreatment_is_current:
     # 📌 Step 3: scaling (a choice), then UMAP (dimension reduction)
     st.divider()
-    # The scaling box sits above the UMAP form, but is drawn after the Submit
-    # below is handled, so it already says "applied" right after Submit
-    scaling_area = st.container()
+    # A new scaler takes effect at once: the page runs again and UMAP, once
+    # it has been submitted, is recalculated below from the unscaled data
+    st.session_state["umap_scaler"] = f.scaling_box(st.session_state["umap_scaler"])
     # The form stores its settings in st.session_state itself
     submit_button_3_2 = f.umap_params_form()
 
     if submit_button_3_2:
         st.session_state["step_3_2_ok"] = True
-        if not scaler_is_fixed():
-            # The choice made above is applied now and then fixed for these data
-            st.session_state["umap_scaler"] = st.session_state.get(f.SCALER_KEY, "None")
-            st.session_state["scaler_data"] = st.session_state["df_norm"]
-
-    with scaling_area:
-        if scaler_is_fixed():
-            f.scaling_box(applied=st.session_state["umap_scaler"])
-        else:
-            in_use = st.session_state["umap_scaler"] if st.session_state["step_3_2_ok"] else None
-            f.scaling_box(in_use=in_use)
 
     if st.session_state["step_3_2_ok"]:
         if not np.any(st.session_state["df_norm"].to_numpy(dtype=float)):
@@ -1057,8 +1032,8 @@ if pretreatment_is_current and st.session_state["step_3_fig_ok"]:
 clusters_are_current = (pretreatment_is_current and st.session_state["step_4_fig_ok"]
                         and clusters_match_data())
 if pretreatment_is_current and st.session_state["step_4_fig_ok"] and not clusters_are_current:
-    st.info("The clustering no longer matches the data (the data or the UMAP "
-            "settings have changed). Press Submit under HDBSCAN Parameters to "
+    st.info("The clustering no longer matches the data (the data, the scaling "
+            "or the UMAP settings have changed). Press Submit under HDBSCAN Parameters to "
             "cluster again.")
 
 if clusters_are_current:
