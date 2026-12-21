@@ -105,7 +105,7 @@ DEFAULT_STATES = {
     "main_label": [],
     "labels": [],  # all column names that can be used as labels
     "measurement_start": 2,  # column number where the measurements start
-    "show_measurements": False,  # table under the upload: measurements, not the first rows
+    "show_measurements": False,  # table under the upload: measurements, not the whole file
     "df_vals_no_filter": pd.DataFrame(),  # measurements only
     "df_vals": pd.DataFrame(),  # after filtering
 
@@ -782,7 +782,7 @@ def forget_previous_file():
     for key in ("main_label", "labels", "cluster_label", "hover_label"):
         st.session_state[key] = DEFAULT_STATES[key]
     st.session_state["step_1_ok"] = False
-    st.session_state["show_measurements"] = False  # the new file's first rows
+    st.session_state["show_measurements"] = False  # show the new file
 
 
 def pretreatment_matches_data():
@@ -892,7 +892,7 @@ if len(st.session_state['df_raw']) > 0:
             st.session_state["step_1_ok"] = True
             st.session_state["show_measurements"] = True
 
-    # One table that updates: the file's first rows until the column
+    # One table that updates: the whole file until the column
     # settings are submitted, then the measurements taken from the file
     if st.session_state["show_measurements"]:
         st.subheader(':blue[Uploaded Dataset]')
@@ -900,8 +900,11 @@ if len(st.session_state['df_raw']) > 0:
         st.dataframe(st.session_state['df_vals_no_filter'], key='measurements_table')
         st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
     else:
-        st.success("✅ File successfully uploaded. First 5 rows:")
-        st.write(st.session_state['df_raw'].head())
+        n_rows, n_columns = st.session_state['df_raw'].shape
+        st.success(f"✅ File successfully uploaded: {n_rows} rows, {n_columns} columns. "
+                   "Scroll in the table to see all of them.")
+        st.dataframe(st.session_state['df_raw'],
+                     height=table_height(min(n_rows, SHORT_TABLE_ROWS)))
 
 
 if st.session_state["step_1_ok"]:

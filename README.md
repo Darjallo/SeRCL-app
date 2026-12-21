@@ -131,8 +131,9 @@ Each step appears when the previous one is done. Press **Submit** to apply
 the settings of a step.
 
 1. **Data Upload and Metadata Configuration.** Choose *American* (decimal point) or
-   *German* (decimal comma), choose your file, and press Submit. The first
-   rows of your table are shown below the column settings; after the
+   *German* (decimal comma), choose your file, and press Submit. Your
+   table is shown below the column settings (scroll in it to see all rows
+   and columns); after the
    column settings are submitted, the same table shows the measurements.
 2. **Columns.** Enter *The measurements start from column number*, pick the
    column with the **main label** (e.g. group), optionally more label

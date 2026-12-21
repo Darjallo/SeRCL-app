@@ -199,26 +199,26 @@ def test_start_column_is_kept_for_the_next_file(uploaded):
 
 
 LABEL_CHOICE = "Choose a label for your data:"
-FIRST_ROWS = "File successfully uploaded. First 5 rows"
+WHOLE_FILE = "File successfully uploaded"
 MEASUREMENTS = "Uploaded Dataset"
 
 
 def upload_table_shows(at):
-    """Which table is under the upload: "first rows" or "measurements"."""
-    first_rows = any(FIRST_ROWS in box.value for box in at.success)
+    """Which table is under the upload: "whole file" or "measurements"."""
+    whole_file = any(WHOLE_FILE in box.value for box in at.success)
     measurements = any(MEASUREMENTS in header.value for header in at.subheader)
-    assert first_rows != measurements   # always exactly one of them
-    return "first rows" if first_rows else "measurements"
+    assert whole_file != measurements   # always exactly one of them
+    return "whole file" if whole_file else "measurements"
 
 
 def test_one_table_under_the_upload_updates(uploaded):
     """
-    Under the upload there is one table: the file's first rows, replaced by
-    the measurements once the column settings are submitted. It stays until
+    Under the upload there is one table: the whole file, replaced by the
+    measurements once the column settings are submitted. It stays until
     a new file is uploaded (before, a second table was added below the first
     one, and it disappeared at the next click).
     """
-    assert upload_table_shows(uploaded) == "first rows"
+    assert upload_table_shows(uploaded) == "whole file"
 
     uploaded.number_input(key=START_COLUMN).set_value(4).run()
     widget(uploaded.selectbox, MAIN_LABEL).set_value("Group")
@@ -229,6 +229,12 @@ def test_one_table_under_the_upload_updates(uploaded):
     submit(uploaded, "threshold")   # any other click
     assert not uploaded.exception
     assert upload_table_shows(uploaded) == "measurements"
+
+
+def test_upload_table_holds_every_row(uploaded):
+    """The table under the upload has all rows of the file (before: only the first 5)."""
+    assert uploaded.dataframe[0].value.equals(raw_table())
+    assert any("30 rows, 11 columns" in box.value for box in uploaded.success)
 
 
 def test_too_few_samples_give_a_message_not_a_crash(uploaded):
