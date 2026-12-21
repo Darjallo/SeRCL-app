@@ -283,6 +283,26 @@ def normalise_rows_and_threshold(df, t):
     return pd.DataFrame(processed_vals, columns=df_copy.columns)
 
 
+def count_filtered(before, after):
+    """
+    Count the values that a step set to 0.
+
+    Only values above 0 before the step count: a value that was already 0
+    was not filtered by it.
+
+    Args:
+        before (pd.DataFrame): The table going into the step.
+        after (pd.DataFrame): The table after it, same shape.
+
+    Returns:
+        tuple: (n_filtered, n_values): how many values above 0 became 0, and
+        how many values above 0 there were.
+    """
+    present = before.to_numpy(dtype=float) > 0
+    filtered = present & (after.to_numpy(dtype=float) == 0)
+    return int(filtered.sum()), int(present.sum())
+
+
 def spimp(df):
     """
     Apply SpImp (Species Importance) to the measurements.

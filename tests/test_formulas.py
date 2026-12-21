@@ -158,6 +158,22 @@ def test_threshold_at_zero_percent_only_normalises_rows():
     np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
 
 
+# --- Share of the data filtered -------------------------------------------
+
+def test_count_filtered_by_hand():
+    """
+    Threshold 60 % (see test_threshold_by_hand) sets 3 of the 6 values to 0.
+    SpImp on [[1, 2, 0], [3, 0, 0]] gives column 1 weight 0 (present in both
+    samples): 2 of the 3 values above 0 become 0; the zeros do not count.
+    """
+    before = table(TWO_SAMPLES)
+    assert ct.count_filtered(before, ct.normalise_rows_and_threshold(before, 60)) == (3, 6)
+    assert ct.count_filtered(before, ct.normalise_rows_and_threshold(before, 0)) == (0, 6)
+
+    with_zeros = table([[1, 2, 0], [3, 0, 0]])
+    assert ct.count_filtered(with_zeros, ct.spimp(with_zeros)) == (2, 3)
+
+
 # --- Negative values -------------------------------------------------------
 
 def test_negative_values_become_zero():

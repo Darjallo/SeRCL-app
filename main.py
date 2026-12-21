@@ -92,6 +92,9 @@ FINAL_PLOT_KEY = "wide-plot-final"
 # Rows shown at once by a short table (more rows scroll)
 SHORT_TABLE_ROWS = 6
 
+# Width of the small boxes that say how much data a step filtered
+FILTERED_BOX_WIDTH_PX = 340
+
 # Key of the slider that picks the sample shown in the SpImp plot
 SPIMP_SAMPLE_KEY = "spimp_sample"
 
@@ -801,6 +804,37 @@ def pretreatment_matches_data():
     return pretreated is not None and pretreated.equals(st.session_state["df_vals"])
 
 
+def percent_text(part, total):
+    """
+    part / total as text, e.g. "12.3 %".
+
+    Rounding never hides a small rest: "< 0.1 %" and "> 99.9 %" are shown
+    instead of 0.0 % and 100.0 % unless it is exactly none or all.
+    """
+    percent = 100 * part / total if total else 0.0
+    if 0 < percent < 0.1:
+        return "< 0.1 %"
+    if 99.9 < percent < 100:
+        return "> 99.9 %"
+    return f"{percent:.1f} %"
+
+
+def show_filtered_box(step, before, after):
+    """
+    A small box with the share of the data that a step set to 0.
+
+    Args:
+        step (str): Name of the step, e.g. "SpImp".
+        before, after (pd.DataFrame): The data before and after the step.
+    """
+    n_filtered, n_values = ct.count_filtered(before, after)
+    with st.container(border=True, width=FILTERED_BOX_WIDTH_PX):
+        st.metric(f"Data filtered by {step}", percent_text(n_filtered, n_values),
+                  help="Share of the values above 0 that this step set to 0. "
+                       "Values that were already 0 are not counted.")
+        st.caption(f"{n_filtered:,} of {n_values:,} values above 0 were set to 0")
+
+
 def show_spimp_weight_check(df_data):
     """
     Tell the user how many variables SpImp removes (weight 0).
@@ -919,6 +953,9 @@ if st.session_state["step_1_ok"]:
 
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
 
+    show_filtered_box("the threshold", st.session_state['df_vals_no_filter'],
+                      st.session_state['df_vals'])
+
     st.subheader(':blue[Updated Dataset after Normalisation and Threshold]')
     st.dataframe(st.session_state['df_vals'], key='row_values')
 
@@ -963,6 +1000,8 @@ if st.session_state["step_1_ok"]:
 
         if len(st.session_state["df_norm"]) > 0:
             if applied_action == "SpImp":
+                show_filtered_box("SpImp", st.session_state['df_vals'],
+                                  st.session_state["df_norm"])
                 st.subheader(f':blue[Updated Dataset after {applied_action}]')
             else:
                 st.subheader(':blue[Dataset without Feature Selection]')
