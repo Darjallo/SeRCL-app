@@ -768,6 +768,21 @@ def reset_custom_colours():
             st.session_state[key] = ""
 
 
+def forget_previous_file():
+    """
+    Forget the choices that belong to the file uploaded before.
+
+    The label columns of the old file may not exist in the new one (this
+    crashed the plots with a KeyError). The later steps are hidden until the
+    columns of the new file are submitted, so a plot never combines the old
+    file's results with the new file's labels.
+    """
+    for key in ("main_label", "labels", "cluster_label", "hover_label"):
+        st.session_state[key] = DEFAULT_STATES[key]
+    st.session_state["step_1_ok"] = False
+    st.session_state["show_measurements"] = False  # the new file's first rows
+
+
 def scaler_is_fixed():
     """
     True once UMAP has run on the current data with the chosen scaler.
@@ -843,7 +858,7 @@ if submit_button_1 and uploaded_file:
         st.session_state['df_raw'] = result
         st.session_state['file_name'] = uploaded_file.name
         st.session_state['data_type'] = data_type
-        st.session_state["show_measurements"] = False  # the new file's first rows
+        forget_previous_file()
         if len(result.columns) == 1:
             st.error("The file was read as a single column. Check that the "
                      "columns are separated by tabs, semicolons or commas, and "

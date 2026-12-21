@@ -197,6 +197,7 @@ def test_start_column_is_kept_for_the_next_file(uploaded):
     assert not uploaded.exception
 
 
+LABEL_CHOICE = "Choose a label for your data:"
 FIRST_ROWS = "File successfully uploaded. First 5 rows"
 MEASUREMENTS = "Uploaded Dataset"
 
@@ -379,3 +380,51 @@ def test_image_buttons_offer_2d_always_and_3d_while_shown(uploaded):
     assert '"scatter3d"' in page_3d and page_3d.count(" disabled>") == 2   # UMAP row
     assert '"SeRCL_final_plot_3D"' in page_3d and '"wide-plot-final"' in page_3d
     assert not any(":gray[**3D images**" in md.value for md in at.markdown)
+
+
+# A new file (labels of the file before) ----------------------------------------
+
+def upload(at, df, name="data.csv"):
+    """Choose a file in the upload form and press its Submit, as a user does."""
+    at.file_uploader[0].set_value((name, df.to_csv(index=False).encode("utf-8"), "text/csv"))
+    return submit(at, "data_upload_form")
+
+
+def choose_columns_and_spimp(at, main_label):
+    """Submit the column settings and the feature selection (SpImp)."""
+    at.number_input(key=START_COLUMN).set_value(4).run()
+    widget(at.selectbox, MAIN_LABEL).set_value(main_label)
+    submit(at, "confirm_form")
+    widget(at.selectbox, "Select an action").set_value("SpImp")
+    return submit(at, "data_normalise_form")
+
+
+def test_new_file_forgets_the_labels_of_the_file_before(uploaded):
+    """
+    The colouring label chosen for one file must not be used for the next:
+    without that column the app crashed (KeyError in current_groups). The
+    later steps wait until the columns of the new file are submitted.
+    """
+    at = uploaded
+    upload(at, raw_table())
+    at.number_input(key=START_COLUMN).set_value(4).run()
+    widget(at.multiselect, "Select column(s) that shall be used as additional labels, "
+                           "groups or unique identifiers").set_value(["Year"])
+    run_to_final_plot(at)
+    widget(at.selectbox, LABEL_CHOICE).set_value("Year")
+    submit(at, "clustering label")
+    assert at.session_state["cluster_label"] == "Year"
+
+    new_file = raw_table(n_variables=9).rename(columns={"Group": "Origin", "Year": "Batch"})
+    upload(at, new_file)
+    assert not at.exception
+    assert at.session_state["cluster_label"] == "" and at.session_state["main_label"] == []
+    assert not at.session_state["step_1_ok"]
+    assert not at.get("plotly_chart")   # no plot of the old file's data
+
+    choose_columns_and_spimp(at, "Origin")
+    submit(at, "umap_params")
+    submit(at, "hdbscan_params")
+    assert not at.exception
+    assert widget(at.selectbox, LABEL_CHOICE).value == ""
+    assert any("Agreement with 'Origin'" in md.value for md in at.markdown)
