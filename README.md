@@ -145,12 +145,16 @@ the settings of a step.
    variable's maximum*: in each variable, values below this percentage of
    that variable's largest value in any sample are set to 0, and each sample
    is scaled to 1 again. This is not a noise level of each sample. Leave it
-   at 0 % to keep all values. A small box shows how much was filtered: the
-   % of the values above 0 that the threshold set to 0.
+   at 0 % to keep all values. A small box shows how much **signal intensity**
+   was lost: for each sample, the summed intensity of the values set to 0 as
+   % of the sample's total; the box gives the mean over the samples and,
+   below it, the lowest and highest sample. Losing many small values
+   therefore gives a small %.
 4. **Feature Selection.** Choose **SpImp** (recommended) or None; with SpImp
    its formula is shown next to the choice. Press Submit to apply it. A
-   small box shows the % of the values above 0 that SpImp set to 0 (the
-   variables present in every sample, which get weight 0). The
+   small box shows how much of the intensity lies in the variables present
+   in every sample, which get weight 0 (mean, lowest and highest sample).
+   These are often the strongest signals, so a large % is normal. The
    plot shows one sample before SpImp (after row normalisation and
    threshold, not the raw values) and after SpImp; the slider below the plot
    shows other samples.

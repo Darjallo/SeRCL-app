@@ -451,40 +451,43 @@ def test_new_file_forgets_the_labels_of_the_file_before(uploaded):
     assert any("Agreement with 'Origin'" in md.value for md in at.markdown)
 
 
-# Share of the data filtered ------------------------------------------------------
+# Signal intensity lost ------------------------------------------------------------
 
-def test_filtered_boxes_for_threshold_and_spimp(uploaded):
+THRESHOLD_BOX = "Signal intensity lost by the threshold"
+SPIMP_BOX = "Intensity in variables found in every sample (weight 0)"
+
+
+def test_intensity_boxes_for_threshold_and_spimp(uploaded):
     """
-    Threshold and SpImp each show the % of the values above 0 they set to 0;
-    without feature selection ("None") there is no SpImp box.
+    Threshold and SpImp each show a box; without feature selection ("None")
+    there is no SpImp box.
     """
     at = uploaded
     choose_columns_and_spimp(at, "Group")
-    boxes = {box.label: box.value for box in at.metric}
-    assert boxes == {"Data filtered by the threshold": "0.0 %",
-                     "Data filtered by SpImp": "0.0 %"}
+    assert {box.label: box.value for box in at.metric} == {THRESHOLD_BOX: "0.0 % lost",
+                                                          SPIMP_BOX: "0.0 %"}
 
     widget(at.slider, f.THRESHOLD_LABEL).set_value(50)
     submit(at, "threshold")
     before = at.session_state["df_vals_no_filter"].to_numpy()
     after = at.session_state["df_vals"].to_numpy()
-    percent = 100 * ((before > 0) & (after == 0)).sum() / (before > 0).sum()
-    assert percent > 1
-    assert [box.value for box in at.metric] == [f"{percent:.1f} %"]   # SpImp is stale
+    lost = 100 * (before * (after == 0)).sum(axis=1) / before.sum(axis=1)
+    assert lost.mean() > 1
+    assert [box.value for box in at.metric] == [f"{lost.mean():.1f} % lost"]   # SpImp is stale
+    assert any(c.value == f"samples: {lost.min():.1f} to {lost.max():.1f} %" for c in at.caption)
 
     widget(at.selectbox, "Select an action").set_value("None")
     submit(at, "data_normalise_form")
     assert not at.exception
-    assert [box.label for box in at.metric] == ["Data filtered by the threshold"]
+    assert [box.label for box in at.metric] == [THRESHOLD_BOX]
 
 
-def test_spimp_box_counts_the_variables_present_in_every_sample(uploaded):
-    """v1 is above 0 in all 30 samples, so SpImp sets its 30 values to 0."""
+def test_spimp_box_shows_the_intensity_of_variables_in_every_sample(uploaded):
+    """v1 is above 0 in all 30 samples: the box shows its share of the intensity."""
     data = raw_table()
     data["v1"] = 1.0
     uploaded.session_state["df_raw"] = data
     choose_columns_and_spimp(uploaded.run(), "Group")
 
-    n_values = int((data.iloc[:, 3:] > 0).to_numpy().sum())
-    assert widget(uploaded.metric, "Data filtered by SpImp").value == f"{3000 / n_values:.1f} %"
-    assert any(f"30 of {n_values} values above 0" in c.value for c in uploaded.caption)
+    share = 100 / data.iloc[:, 3:].sum(axis=1)
+    assert widget(uploaded.metric, SPIMP_BOX).value == f"{share.mean():.1f} %"

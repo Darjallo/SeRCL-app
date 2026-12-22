@@ -92,8 +92,21 @@ FINAL_PLOT_KEY = "wide-plot-final"
 # Rows shown at once by a short table (more rows scroll)
 SHORT_TABLE_ROWS = 6
 
-# Width of the small boxes that say how much data a step filtered
-FILTERED_BOX_WIDTH_PX = 340
+# Width of the small boxes that say how much signal intensity a step set to 0
+INTENSITY_BOX_WIDTH_PX = 460
+# Their titles and help texts
+THRESHOLD_BOX_LABEL = "Signal intensity lost by the threshold"
+THRESHOLD_BOX_HELP = ("For each sample: the summed intensity of the values the threshold set "
+                      "to 0, as % of the sample's total intensity. Large number: the mean "
+                      "over all samples; below it, the lowest and highest sample. Losing "
+                      "many small values gives a small %.")
+SPIMP_BOX_LABEL = "Intensity in variables found in every sample (weight 0)"
+SPIMP_BOX_HELP = ("SpImp gives weight 0 to variables above 0 in every sample, because they do "
+                  "not tell samples apart. These are often the strongest signals, so a large "
+                  "% is normal and does not mean that noise or errors were removed. For each "
+                  "sample: their summed intensity as % of the sample's total before SpImp. "
+                  "Large number: the mean over all samples; below it, the lowest and highest "
+                  "sample.")
 
 # Key of the slider that picks the sample shown in the SpImp plot
 SPIMP_SAMPLE_KEY = "spimp_sample"
@@ -804,35 +817,42 @@ def pretreatment_matches_data():
     return pretreated is not None and pretreated.equals(st.session_state["df_vals"])
 
 
-def percent_text(part, total):
+def percent_text(percent):
     """
-    part / total as text, e.g. "12.3 %".
+    A percentage as text with one decimal, e.g. "12.3".
 
-    Rounding never hides a small rest: "< 0.1 %" and "> 99.9 %" are shown
-    instead of 0.0 % and 100.0 % unless it is exactly none or all.
+    Rounding never hides a small rest: "< 0.1" and "> 99.9" are shown
+    instead of 0.0 and 100.0 unless it is exactly none or all.
     """
-    percent = 100 * part / total if total else 0.0
     if 0 < percent < 0.1:
-        return "< 0.1 %"
+        return "< 0.1"
     if 99.9 < percent < 100:
-        return "> 99.9 %"
-    return f"{percent:.1f} %"
+        return "> 99.9"
+    return f"{percent:.1f}"
 
 
-def show_filtered_box(step, before, after):
+def show_intensity_box(label, before, after, suffix="", help_text=None):
     """
-    A small box with the share of the data that a step set to 0.
+    A small box with the share of the signal intensity that a step set to 0.
+
+    Shows the mean over the samples and, below it, the lowest and highest
+    sample, so a single badly affected sample does not go unnoticed.
 
     Args:
-        step (str): Name of the step, e.g. "SpImp".
+        label (str): Title of the box.
         before, after (pd.DataFrame): The data before and after the step.
+        suffix (str): Text after the percentage, e.g. " lost".
+        help_text (str): Text of the help icon.
     """
-    n_filtered, n_values = ct.count_filtered(before, after)
-    with st.container(border=True, width=FILTERED_BOX_WIDTH_PX):
-        st.metric(f"Data filtered by {step}", percent_text(n_filtered, n_values),
-                  help="Share of the values above 0 that this step set to 0. "
-                       "Values that were already 0 are not counted.")
-        st.caption(f"{n_filtered:,} of {n_values:,} values above 0 were set to 0")
+    percents = ct.intensity_lost(before, after)
+    with st.container(border=True, width=INTENSITY_BOX_WIDTH_PX):
+        if len(percents) == 0:  # every sample is all 0
+            st.metric(label, "–", help=help_text)
+            st.caption("No sample has any signal")
+            return
+        st.metric(label, f"{percent_text(percents.mean())} %{suffix}", help=help_text)
+        st.caption(f"samples: {percent_text(percents.min())} to "
+                   f"{percent_text(percents.max())} %")
 
 
 def show_spimp_weight_check(df_data):
@@ -953,8 +973,9 @@ if st.session_state["step_1_ok"]:
 
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
 
-    show_filtered_box("the threshold", st.session_state['df_vals_no_filter'],
-                      st.session_state['df_vals'])
+    show_intensity_box(THRESHOLD_BOX_LABEL, st.session_state['df_vals_no_filter'],
+                       st.session_state['df_vals'], suffix=" lost",
+                       help_text=THRESHOLD_BOX_HELP)
 
     st.subheader(':blue[Updated Dataset after Normalisation and Threshold]')
     st.dataframe(st.session_state['df_vals'], key='row_values')
@@ -1000,8 +1021,8 @@ if st.session_state["step_1_ok"]:
 
         if len(st.session_state["df_norm"]) > 0:
             if applied_action == "SpImp":
-                show_filtered_box("SpImp", st.session_state['df_vals'],
-                                  st.session_state["df_norm"])
+                show_intensity_box(SPIMP_BOX_LABEL, st.session_state['df_vals'],
+                                   st.session_state["df_norm"], help_text=SPIMP_BOX_HELP)
                 st.subheader(f':blue[Updated Dataset after {applied_action}]')
             else:
                 st.subheader(':blue[Dataset without Feature Selection]')
