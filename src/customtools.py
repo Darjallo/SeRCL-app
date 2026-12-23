@@ -283,6 +283,32 @@ def normalise_rows_and_threshold(df, t):
     return pd.DataFrame(processed_vals, columns=df_copy.columns)
 
 
+def intensity_lost(before, after):
+    """
+    Share of each sample's signal intensity that a step set to 0, in percent.
+
+    For each sample: the summed intensity (before the step) of the values
+    that the step set to 0, divided by the sample's summed intensity before
+    the step. Many small values therefore count little, and one large value
+    counts much. Scaling a whole sample does not change its percentage, so
+    raw and row-normalised data give the same result.
+
+    Args:
+        before (pd.DataFrame): The table going into the step (no negatives),
+            one row per sample.
+        after (pd.DataFrame): The table after it, same shape.
+
+    Returns:
+        np.ndarray: One percentage (0-100) per sample. Samples whose
+        intensities sum to 0 have nothing to lose and are left out.
+    """
+    values = before.to_numpy(dtype=float)
+    totals = values.sum(axis=1)
+    lost = np.where(after.to_numpy(dtype=float) == 0, values, 0).sum(axis=1)
+    has_signal = totals > 0
+    return 100 * lost[has_signal] / totals[has_signal]
+
+
 def spimp(df):
     """
     Apply SpImp (Species Importance) to the measurements.

@@ -394,3 +394,32 @@ Oldest first. Format: number: title [Done] - commit, then the details.
     3.14.10, streamlit 1.67.0, numpy 2.3.5, scikit-learn 1.9.1, umap-learn
     0.6.0 and plotly 7.2.0. The README and CITATION.cff now give the new
     address.
+
+51: A new file forgets the labels of the file before [Done]
+    The colouring label of the old file was kept; if the new file had no
+    such column, the app crashed (KeyError in current_groups). Now the main
+    label, additional labels, colouring label and hover label are reset
+    when a file is uploaded, and the later steps are hidden until its
+    columns are submitted (before, the old file's map could be shown with
+    the new file's labels). Test: tests/test_app.py.
+
+52: Scaling can be changed at any time [Done]
+    Replaces "applied once and then fixed" of done task 45. A new choice
+    recalculates UMAP at once, without Submit; the final plot is hidden
+    until HDBSCAN is submitted again. The scaler is always applied to the
+    unscaled data, never on top of the scaler before (tested: None ->
+    Pareto -> Standard gives the same map as Standard directly).
+
+53: Upload table shows the whole file [Done]
+    It held only the first 5 rows; now all rows and columns, 6 rows at a
+    time, with scrolling.
+
+54: Signal intensity lost by the threshold and by SpImp [Done]
+    A small box at each step. For each sample: the summed intensity of the
+    values the step set to 0, as % of the sample's total before the step;
+    shown as the mean over the samples with the lowest and highest sample.
+    Decided (22 Dec 2026): intensity instead of the number of values, so
+    losing many small values shows as a small loss. SpImp gives weight 0 to
+    the variables found in every sample, often the strongest, so its box is
+    titled "Intensity in variables found in every sample (weight 0)" and
+    not "lost". Samples without any signal are left out.

@@ -92,6 +92,22 @@ FINAL_PLOT_KEY = "wide-plot-final"
 # Rows shown at once by a short table (more rows scroll)
 SHORT_TABLE_ROWS = 6
 
+# Width of the small boxes that say how much signal intensity a step set to 0
+INTENSITY_BOX_WIDTH_PX = 460
+# Their titles and help texts
+THRESHOLD_BOX_LABEL = "Signal intensity lost by the threshold"
+THRESHOLD_BOX_HELP = ("For each sample: the summed intensity of the values the threshold set "
+                      "to 0, as % of the sample's total intensity. Large number: the mean "
+                      "over all samples; below it, the lowest and highest sample. Losing "
+                      "many small values gives a small %.")
+SPIMP_BOX_LABEL = "Intensity in variables found in every sample (weight 0)"
+SPIMP_BOX_HELP = ("SpImp gives weight 0 to variables above 0 in every sample, because they do "
+                  "not tell samples apart. These are often the strongest signals, so a large "
+                  "% is normal and does not mean that noise or errors were removed. For each "
+                  "sample: their summed intensity as % of the sample's total before SpImp. "
+                  "Large number: the mean over all samples; below it, the lowest and highest "
+                  "sample.")
+
 # Key of the slider that picks the sample shown in the SpImp plot
 SPIMP_SAMPLE_KEY = "spimp_sample"
 
@@ -105,7 +121,7 @@ DEFAULT_STATES = {
     "main_label": [],
     "labels": [],  # all column names that can be used as labels
     "measurement_start": 2,  # column number where the measurements start
-    "show_measurements": False,  # table under the upload: measurements, not the first rows
+    "show_measurements": False,  # table under the upload: measurements, not the whole file
     "df_vals_no_filter": pd.DataFrame(),  # measurements only
     "df_vals": pd.DataFrame(),  # after filtering
 
@@ -122,8 +138,7 @@ DEFAULT_STATES = {
     "umap_min_dist": f.DEFAULT_MIN_DIST,
     "umap_ncomp": 2,
     "umap_metric": 'euclidean',
-    "umap_scaler": None,  # scaler applied at the last UMAP Submit (None = not yet)
-    "scaler_data": None,  # the data that scaler was chosen for
+    "umap_scaler": "None",  # scaling before UMAP, one of ct.SCALERS
     # UMAP uses random numbers. Each session (browser tab)
     # starts with its own random seed; the user can change
     # it in the UMAP form. It is shown on the final plot.
@@ -467,6 +482,9 @@ def run_umap_and_plot(df_norm):
     """
     Scale the data, run UMAP with the current form settings and show the plot.
 
+    The scaling always starts from df_norm, which is never changed, so a new
+    scaler is never applied on top of the one used before.
+
     The embedding is stored in st.session_state["df_dimred"] for HDBSCAN and
     the final plot.
 
@@ -477,7 +495,7 @@ def run_umap_and_plot(df_norm):
         tuple: (figure_2d, figure_3d) of the UMAP plot, for the image
         download; figure_3d is None while the 3D view is off.
     """
-    scaled = scale_umap(df_norm, st.session_state["umap_scaler"] or "None")
+    scaled = scale_umap(df_norm, st.session_state["umap_scaler"])
     embedding = compute_umap(scaled,
                              st.session_state["umap_neigh"],
                              st.session_state["umap_min_dist"],
@@ -564,7 +582,7 @@ def hover_texts():
 def umap_info():
     """The UMAP settings to print below the final plot, {name: value}."""
     return {
-        "Scaling": st.session_state["umap_scaler"] or "None",
+        "Scaling": st.session_state["umap_scaler"],
         "Num of neighbours": st.session_state["umap_neigh"],
         "Distance": st.session_state["umap_min_dist"],
         "Metric": st.session_state["umap_metric"],
@@ -607,7 +625,7 @@ def analysis_report():
         "pretreatment": used.get("pretreatment", "?"),
         "spimp_weight_zero": used.get("spimp_weight_zero", "?"),
         "n_variables": used.get("n_variables", "?"),
-        "scaling": ss["umap_scaler"] or "None",
+        "scaling": ss["umap_scaler"],
         "umap": {
             "n_neighbors": ss["umap_neigh"],
             "min_dist": ss["umap_min_dist"],
@@ -768,20 +786,19 @@ def reset_custom_colours():
             st.session_state[key] = ""
 
 
-def scaler_is_fixed():
+def forget_previous_file():
     """
-    True once UMAP has run on the current data with the chosen scaler.
+    Forget the choices that belong to the file uploaded before.
 
-    The scaler is chosen once per data set: after the first UMAP Submit it
-    is fixed, and the choice comes back when the data change (new file,
-    threshold or feature selection).
-
-    Returns:
-        bool
+    The label columns of the old file may not exist in the new one (this
+    crashed the plots with a KeyError). The later steps are hidden until the
+    columns of the new file are submitted, so a plot never combines the old
+    file's results with the new file's labels.
     """
-    scaled_data = st.session_state["scaler_data"]
-    return (st.session_state["umap_scaler"] is not None and scaled_data is not None
-            and scaled_data.equals(st.session_state["df_norm"]))
+    for key in ("main_label", "labels", "cluster_label", "hover_label"):
+        st.session_state[key] = DEFAULT_STATES[key]
+    st.session_state["step_1_ok"] = False
+    st.session_state["show_measurements"] = False  # show the new file
 
 
 def pretreatment_matches_data():
@@ -798,6 +815,44 @@ def pretreatment_matches_data():
     """
     pretreated = st.session_state["pretreated_data"]
     return pretreated is not None and pretreated.equals(st.session_state["df_vals"])
+
+
+def percent_text(percent):
+    """
+    A percentage as text with one decimal, e.g. "12.3".
+
+    Rounding never hides a small rest: "< 0.1" and "> 99.9" are shown
+    instead of 0.0 and 100.0 unless it is exactly none or all.
+    """
+    if 0 < percent < 0.1:
+        return "< 0.1"
+    if 99.9 < percent < 100:
+        return "> 99.9"
+    return f"{percent:.1f}"
+
+
+def show_intensity_box(label, before, after, suffix="", help_text=None):
+    """
+    A small box with the share of the signal intensity that a step set to 0.
+
+    Shows the mean over the samples and, below it, the lowest and highest
+    sample, so a single badly affected sample does not go unnoticed.
+
+    Args:
+        label (str): Title of the box.
+        before, after (pd.DataFrame): The data before and after the step.
+        suffix (str): Text after the percentage, e.g. " lost".
+        help_text (str): Text of the help icon.
+    """
+    percents = ct.intensity_lost(before, after)
+    with st.container(border=True, width=INTENSITY_BOX_WIDTH_PX):
+        if len(percents) == 0:  # every sample is all 0
+            st.metric(label, "–", help=help_text)
+            st.caption("No sample has any signal")
+            return
+        st.metric(label, f"{percent_text(percents.mean())} %{suffix}", help=help_text)
+        st.caption(f"samples: {percent_text(percents.min())} to "
+                   f"{percent_text(percents.max())} %")
 
 
 def show_spimp_weight_check(df_data):
@@ -843,7 +898,7 @@ if submit_button_1 and uploaded_file:
         st.session_state['df_raw'] = result
         st.session_state['file_name'] = uploaded_file.name
         st.session_state['data_type'] = data_type
-        st.session_state["show_measurements"] = False  # the new file's first rows
+        forget_previous_file()
         if len(result.columns) == 1:
             st.error("The file was read as a single column. Check that the "
                      "columns are separated by tabs, semicolons or commas, and "
@@ -891,7 +946,7 @@ if len(st.session_state['df_raw']) > 0:
             st.session_state["step_1_ok"] = True
             st.session_state["show_measurements"] = True
 
-    # One table that updates: the file's first rows until the column
+    # One table that updates: the whole file until the column
     # settings are submitted, then the measurements taken from the file
     if st.session_state["show_measurements"]:
         st.subheader(':blue[Uploaded Dataset]')
@@ -899,8 +954,11 @@ if len(st.session_state['df_raw']) > 0:
         st.dataframe(st.session_state['df_vals_no_filter'], key='measurements_table')
         st.warning('Attention! Negative values are converted to 0!', icon="⚠️")
     else:
-        st.success("✅ File successfully uploaded. First 5 rows:")
-        st.write(st.session_state['df_raw'].head())
+        n_rows, n_columns = st.session_state['df_raw'].shape
+        st.success(f"✅ File successfully uploaded: {n_rows} rows, {n_columns} columns. "
+                   "Scroll in the table to see all of them.")
+        st.dataframe(st.session_state['df_raw'],
+                     height=table_height(min(n_rows, SHORT_TABLE_ROWS)))
 
 
 if st.session_state["step_1_ok"]:
@@ -914,6 +972,10 @@ if st.session_state["step_1_ok"]:
     percent, filter_submit = f.threshold_form()
 
     st.session_state['df_vals'] = filter_features(st.session_state['df_vals_no_filter'], percent)
+
+    show_intensity_box(THRESHOLD_BOX_LABEL, st.session_state['df_vals_no_filter'],
+                       st.session_state['df_vals'], suffix=" lost",
+                       help_text=THRESHOLD_BOX_HELP)
 
     st.subheader(':blue[Updated Dataset after Normalisation and Threshold]')
     st.dataframe(st.session_state['df_vals'], key='row_values')
@@ -959,6 +1021,8 @@ if st.session_state["step_1_ok"]:
 
         if len(st.session_state["df_norm"]) > 0:
             if applied_action == "SpImp":
+                show_intensity_box(SPIMP_BOX_LABEL, st.session_state['df_vals'],
+                                   st.session_state["df_norm"], help_text=SPIMP_BOX_HELP)
                 st.subheader(f':blue[Updated Dataset after {applied_action}]')
             else:
                 st.subheader(':blue[Dataset without Feature Selection]')
@@ -993,25 +1057,14 @@ umap_figures = (None, None)
 if pretreatment_is_current:
     # 📌 Step 3: scaling (a choice), then UMAP (dimension reduction)
     st.divider()
-    # The scaling box sits above the UMAP form, but is drawn after the Submit
-    # below is handled, so it already says "applied" right after Submit
-    scaling_area = st.container()
+    # A new scaler takes effect at once: the page runs again and UMAP, once
+    # it has been submitted, is recalculated below from the unscaled data
+    st.session_state["umap_scaler"] = f.scaling_box(st.session_state["umap_scaler"])
     # The form stores its settings in st.session_state itself
     submit_button_3_2 = f.umap_params_form()
 
     if submit_button_3_2:
         st.session_state["step_3_2_ok"] = True
-        if not scaler_is_fixed():
-            # The choice made above is applied now and then fixed for these data
-            st.session_state["umap_scaler"] = st.session_state.get(f.SCALER_KEY, "None")
-            st.session_state["scaler_data"] = st.session_state["df_norm"]
-
-    with scaling_area:
-        if scaler_is_fixed():
-            f.scaling_box(applied=st.session_state["umap_scaler"])
-        else:
-            in_use = st.session_state["umap_scaler"] if st.session_state["step_3_2_ok"] else None
-            f.scaling_box(in_use=in_use)
 
     if st.session_state["step_3_2_ok"]:
         if not np.any(st.session_state["df_norm"].to_numpy(dtype=float)):
@@ -1042,8 +1095,8 @@ if pretreatment_is_current and st.session_state["step_3_fig_ok"]:
 clusters_are_current = (pretreatment_is_current and st.session_state["step_4_fig_ok"]
                         and clusters_match_data())
 if pretreatment_is_current and st.session_state["step_4_fig_ok"] and not clusters_are_current:
-    st.info("The clustering no longer matches the data (the data or the UMAP "
-            "settings have changed). Press Submit under HDBSCAN Parameters to "
+    st.info("The clustering no longer matches the data (the data, the scaling "
+            "or the UMAP settings have changed). Press Submit under HDBSCAN Parameters to "
             "cluster again.")
 
 if clusters_are_current:

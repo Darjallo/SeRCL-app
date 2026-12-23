@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
+import src.customtools as ct
 import src.forms as f
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -197,26 +198,27 @@ def test_start_column_is_kept_for_the_next_file(uploaded):
     assert not uploaded.exception
 
 
-FIRST_ROWS = "File successfully uploaded. First 5 rows"
+LABEL_CHOICE = "Choose a label for your data:"
+WHOLE_FILE = "File successfully uploaded"
 MEASUREMENTS = "Uploaded Dataset"
 
 
 def upload_table_shows(at):
-    """Which table is under the upload: "first rows" or "measurements"."""
-    first_rows = any(FIRST_ROWS in box.value for box in at.success)
+    """Which table is under the upload: "whole file" or "measurements"."""
+    whole_file = any(WHOLE_FILE in box.value for box in at.success)
     measurements = any(MEASUREMENTS in header.value for header in at.subheader)
-    assert first_rows != measurements   # always exactly one of them
-    return "first rows" if first_rows else "measurements"
+    assert whole_file != measurements   # always exactly one of them
+    return "whole file" if whole_file else "measurements"
 
 
 def test_one_table_under_the_upload_updates(uploaded):
     """
-    Under the upload there is one table: the file's first rows, replaced by
-    the measurements once the column settings are submitted. It stays until
+    Under the upload there is one table: the whole file, replaced by the
+    measurements once the column settings are submitted. It stays until
     a new file is uploaded (before, a second table was added below the first
     one, and it disappeared at the next click).
     """
-    assert upload_table_shows(uploaded) == "first rows"
+    assert upload_table_shows(uploaded) == "whole file"
 
     uploaded.number_input(key=START_COLUMN).set_value(4).run()
     widget(uploaded.selectbox, MAIN_LABEL).set_value("Group")
@@ -227,6 +229,12 @@ def test_one_table_under_the_upload_updates(uploaded):
     submit(uploaded, "threshold")   # any other click
     assert not uploaded.exception
     assert upload_table_shows(uploaded) == "measurements"
+
+
+def test_upload_table_holds_every_row(uploaded):
+    """The table under the upload has all rows of the file (before: only the first 5)."""
+    assert uploaded.dataframe[0].value.equals(raw_table())
+    assert any("30 rows, 11 columns" in box.value for box in uploaded.success)
 
 
 def test_too_few_samples_give_a_message_not_a_crash(uploaded):
@@ -274,39 +282,53 @@ def test_reset_all_colours(uploaded):
 SCALING = "Scaling before UMAP"
 
 
-def test_scaling_is_chosen_once_per_data_set(uploaded):
+def test_scaling_can_be_changed_at_any_time(uploaded):
     """
-    The scaling box offers a choice (default None) until UMAP has run; then
-    it only says which scaler was applied, and the final plot shows it. New
-    data bring the choice back, starting from the scaler used last.
+    Changing the scaler recalculates UMAP at once (no Submit), and hides the
+    final plot until HDBSCAN runs again. Every scaler starts from the
+    unscaled data: the map after None -> Pareto -> Standard is the map
+    calculated directly from the SpImp data with Standard, and going back to
+    None gives the first map again.
     """
-    at = uploaded
-    at.number_input(key=START_COLUMN).set_value(4).run()
-    widget(at.selectbox, MAIN_LABEL).set_value("Group")
-    submit(at, "confirm_form")
-    widget(at.selectbox, "Select an action").set_value("SpImp")
-    submit(at, "data_normalise_form")
+    at = run_to_final_plot(uploaded)
     assert widget(at.selectbox, SCALING).value == "None"
-
-    widget(at.selectbox, SCALING).set_value("Pareto")
-    submit(at, "umap_params")
-    assert not at.exception
-    assert SCALING not in [box.label for box in at.selectbox]
-    assert any("Scaling applied: **Pareto**" in md.value for md in at.markdown)
-    assert at.session_state["umap_scaler"] == "Pareto"
     assert at.session_state["umap_min_dist"] == 0.1   # new default distance
+    unscaled = at.session_state["df_norm"].copy()
+    first_map = at.session_state["df_dimred"].copy()
+
+    for scaler in ("Pareto", "Standard"):
+        widget(at.selectbox, SCALING).set_value(scaler).run()
+        assert not at.exception
+        assert at.session_state["df_norm"].equals(unscaled)   # never overwritten
+        expected = ct.apply_umap(
+            ct.normal(unscaled, scaler), at.session_state["umap_neigh"],
+            at.session_state["umap_min_dist"], at.session_state["umap_ncomp"],
+            at.session_state["umap_metric"], at.session_state["umap_seed"])
+        assert np.array_equal(at.session_state["df_dimred"], expected)
+        assert not np.array_equal(at.session_state["df_dimred"], first_map)
+        assert any("clustering no longer matches" in info.value for info in at.info)
 
     submit(at, "hdbscan_params")
     final_plot = next(chart.proto.spec for chart in at.get("plotly_chart")
                       if "HDBSCAN parameters, step 2" in chart.proto.spec)
-    assert "Scaling = Pareto" in final_plot
+    assert "Scaling = Standard" in final_plot
+
+    widget(at.selectbox, SCALING).set_value("None").run()
+    assert np.array_equal(at.session_state["df_dimred"], first_map)
+
+
+def test_scaling_choice_is_kept_when_the_data_change(uploaded):
+    """After a new threshold the scaling box starts from the scaler used last."""
+    at = run_to_final_plot(uploaded)
+    widget(at.selectbox, SCALING).set_value("Pareto").run()
 
     widget(at.slider, f.THRESHOLD_LABEL).set_value(10)
     submit(at, "threshold")
+    assert SCALING not in [box.label for box in at.selectbox]   # hidden meanwhile
     submit(at, "data_normalise_form")
     assert not at.exception
     assert widget(at.selectbox, SCALING).value == "Pareto"
-    assert any("The map below still uses: Pareto" in c.value for c in at.caption)
+    assert at.session_state["umap_scaler"] == "Pareto"
 
 
 def test_clustering_metrics_box_under_the_final_plot(uploaded):
@@ -379,3 +401,93 @@ def test_image_buttons_offer_2d_always_and_3d_while_shown(uploaded):
     assert '"scatter3d"' in page_3d and page_3d.count(" disabled>") == 2   # UMAP row
     assert '"SeRCL_final_plot_3D"' in page_3d and '"wide-plot-final"' in page_3d
     assert not any(":gray[**3D images**" in md.value for md in at.markdown)
+
+
+# A new file (labels of the file before) ----------------------------------------
+
+def upload(at, df, name="data.csv"):
+    """Choose a file in the upload form and press its Submit, as a user does."""
+    at.file_uploader[0].set_value((name, df.to_csv(index=False).encode("utf-8"), "text/csv"))
+    return submit(at, "data_upload_form")
+
+
+def choose_columns_and_spimp(at, main_label):
+    """Submit the column settings and the feature selection (SpImp)."""
+    at.number_input(key=START_COLUMN).set_value(4).run()
+    widget(at.selectbox, MAIN_LABEL).set_value(main_label)
+    submit(at, "confirm_form")
+    widget(at.selectbox, "Select an action").set_value("SpImp")
+    return submit(at, "data_normalise_form")
+
+
+def test_new_file_forgets_the_labels_of_the_file_before(uploaded):
+    """
+    The colouring label chosen for one file must not be used for the next:
+    without that column the app crashed (KeyError in current_groups). The
+    later steps wait until the columns of the new file are submitted.
+    """
+    at = uploaded
+    upload(at, raw_table())
+    at.number_input(key=START_COLUMN).set_value(4).run()
+    widget(at.multiselect, "Select column(s) that shall be used as additional labels, "
+                           "groups or unique identifiers").set_value(["Year"])
+    run_to_final_plot(at)
+    widget(at.selectbox, LABEL_CHOICE).set_value("Year")
+    submit(at, "clustering label")
+    assert at.session_state["cluster_label"] == "Year"
+
+    new_file = raw_table(n_variables=9).rename(columns={"Group": "Origin", "Year": "Batch"})
+    upload(at, new_file)
+    assert not at.exception
+    assert at.session_state["cluster_label"] == "" and at.session_state["main_label"] == []
+    assert not at.session_state["step_1_ok"]
+    assert not at.get("plotly_chart")   # no plot of the old file's data
+
+    choose_columns_and_spimp(at, "Origin")
+    submit(at, "umap_params")
+    submit(at, "hdbscan_params")
+    assert not at.exception
+    assert widget(at.selectbox, LABEL_CHOICE).value == ""
+    assert any("Agreement with 'Origin'" in md.value for md in at.markdown)
+
+
+# Signal intensity lost ------------------------------------------------------------
+
+THRESHOLD_BOX = "Signal intensity lost by the threshold"
+SPIMP_BOX = "Intensity in variables found in every sample (weight 0)"
+
+
+def test_intensity_boxes_for_threshold_and_spimp(uploaded):
+    """
+    Threshold and SpImp each show a box; without feature selection ("None")
+    there is no SpImp box.
+    """
+    at = uploaded
+    choose_columns_and_spimp(at, "Group")
+    assert {box.label: box.value for box in at.metric} == {THRESHOLD_BOX: "0.0 % lost",
+                                                          SPIMP_BOX: "0.0 %"}
+
+    widget(at.slider, f.THRESHOLD_LABEL).set_value(50)
+    submit(at, "threshold")
+    before = at.session_state["df_vals_no_filter"].to_numpy()
+    after = at.session_state["df_vals"].to_numpy()
+    lost = 100 * (before * (after == 0)).sum(axis=1) / before.sum(axis=1)
+    assert lost.mean() > 1
+    assert [box.value for box in at.metric] == [f"{lost.mean():.1f} % lost"]   # SpImp is stale
+    assert any(c.value == f"samples: {lost.min():.1f} to {lost.max():.1f} %" for c in at.caption)
+
+    widget(at.selectbox, "Select an action").set_value("None")
+    submit(at, "data_normalise_form")
+    assert not at.exception
+    assert [box.label for box in at.metric] == [THRESHOLD_BOX]
+
+
+def test_spimp_box_shows_the_intensity_of_variables_in_every_sample(uploaded):
+    """v1 is above 0 in all 30 samples: the box shows its share of the intensity."""
+    data = raw_table()
+    data["v1"] = 1.0
+    uploaded.session_state["df_raw"] = data
+    choose_columns_and_spimp(uploaded.run(), "Group")
+
+    share = 100 / data.iloc[:, 3:].sum(axis=1)
+    assert widget(uploaded.metric, SPIMP_BOX).value == f"{share.mean():.1f} %"

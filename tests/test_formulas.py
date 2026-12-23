@@ -11,8 +11,10 @@ from math import log10
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import src.customtools as ct
+from tests import pipeline
 
 
 def table(rows, columns=("v1", "v2", "v3")):
@@ -156,6 +158,54 @@ def test_threshold_at_zero_percent_only_normalises_rows():
     result = ct.normalise_rows_and_threshold(table(TWO_SAMPLES), 0)
 
     np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
+
+
+# --- Signal intensity lost -------------------------------------------------
+
+def test_intensity_lost_by_hand():
+    """
+    Threshold 60 % (see test_threshold_by_hand):
+      s1 loses 2 of 10 -> 20 %;  s2 loses 1 + 1 of 10 -> 20 %
+    SpImp on [[1, 3, 0], [3, 0, 0]]: column 1 is above 0 in both samples, so
+    it gets weight 0:  s1 loses 1 of 4 -> 25 %;  s2 loses 3 of 3 -> 100 %
+    """
+    before = table(TWO_SAMPLES)
+    after = ct.normalise_rows_and_threshold(before, 60)
+    np.testing.assert_allclose(ct.intensity_lost(before, after), [20, 20])
+    after = ct.normalise_rows_and_threshold(before, 0)
+    np.testing.assert_array_equal(ct.intensity_lost(before, after), [0, 0])
+
+    data = table([[1, 3, 0], [3, 0, 0]])
+    np.testing.assert_allclose(ct.intensity_lost(data, ct.spimp(data)), [25, 100])
+
+
+def test_intensity_lost_leaves_out_samples_without_signal():
+    """A sample of only zeros is left out (no division by 0)."""
+    before = table([[0, 0, 0], [1, 1, 2]])
+    after = table([[0, 0, 0], [0, 1, 2]])
+
+    np.testing.assert_allclose(ct.intensity_lost(before, after), [25])
+    assert len(ct.intensity_lost(before * 0, after)) == 0
+
+
+@pytest.mark.parametrize("percent, expected", [
+    (5, (0.273, 0.054, 0.577)), (10, (0.320, 0.057, 0.600)), (50, (1.423, 0.373, 16.318))])
+def test_intensity_lost_on_the_example_file(percent, expected):
+    """Mean, lowest and highest sample, calculated separately from the app's code."""
+    before = pipeline.load_measurements(pipeline.EXAMPLE_FILE)
+    lost = ct.intensity_lost(before, ct.normalise_rows_and_threshold(before, percent))
+
+    np.testing.assert_allclose((lost.mean(), lost.min(), lost.max()), expected, atol=0.0006)
+
+
+def test_intensity_in_weight_0_variables_on_the_example_file():
+    """The same for SpImp after the 5 % threshold."""
+    before = ct.normalise_rows_and_threshold(
+        pipeline.load_measurements(pipeline.EXAMPLE_FILE), 5)
+    lost = ct.intensity_lost(before, ct.spimp(before))
+
+    np.testing.assert_allclose((lost.mean(), lost.min(), lost.max()),
+                               (87.477, 79.043, 90.664), atol=0.0006)
 
 
 # --- Negative values -------------------------------------------------------

@@ -131,8 +131,9 @@ Each step appears when the previous one is done. Press **Submit** to apply
 the settings of a step.
 
 1. **Data Upload and Metadata Configuration.** Choose *American* (decimal point) or
-   *German* (decimal comma), choose your file, and press Submit. The first
-   rows of your table are shown below the column settings; after the
+   *German* (decimal comma), choose your file, and press Submit. Your
+   table is shown below the column settings (scroll in it to see all rows
+   and columns); after the
    column settings are submitted, the same table shows the measurements.
 2. **Columns.** Enter *The measurements start from column number*, pick the
    column with the **main label** (e.g. group), optionally more label
@@ -144,9 +145,16 @@ the settings of a step.
    variable's maximum*: in each variable, values below this percentage of
    that variable's largest value in any sample are set to 0, and each sample
    is scaled to 1 again. This is not a noise level of each sample. Leave it
-   at 0 % to keep all values.
+   at 0 % to keep all values. A small box shows how much **signal intensity**
+   was lost: for each sample, the summed intensity of the values set to 0 as
+   % of the sample's total; the box gives the mean over the samples and,
+   below it, the lowest and highest sample. Losing many small values
+   therefore gives a small %.
 4. **Feature Selection.** Choose **SpImp** (recommended) or None; with SpImp
-   its formula is shown next to the choice. Press Submit to apply it. The
+   its formula is shown next to the choice. Press Submit to apply it. A
+   small box shows how much of the intensity lies in the variables present
+   in every sample, which get weight 0 (mean, lowest and highest sample).
+   These are often the strongest signals, so a large % is normal. The
    plot shows one sample before SpImp (after row normalisation and
    threshold, not the raw values) and after SpImp; the slider below the plot
    shows other samples.
@@ -154,10 +162,10 @@ the settings of a step.
    scaled before UMAP: *None* (default; the SpImp weights are kept),
    *Mean-centring*, *Pareto* or *Standard* (mean 0, standard deviation 1;
    this cancels the SpImp weights, see [Method](#5-method)). Scaling is
-   recommended when the variables have different units. The choice is
-   applied with the first UMAP Submit and then fixed: the box only says which
-   scaling was applied. It comes back when the data change (new file,
-   threshold or feature selection).
+   recommended when the variables have different units. You can change it at
+   any time: once a UMAP map is shown, it is recalculated at once, always
+   from the unscaled data (never on top of the scaling used before). Then
+   press Submit under HDBSCAN to cluster the new map.
 6. **UMAP** (map of the samples). The settings have help texts (ⓘ):
    - *Number of neighbors*: small values show local detail, large values the
      overall structure (at least 2).
@@ -238,7 +246,7 @@ the settings of a step.
      background, also in the app's dark theme, so the images look the
      same on paper.
 
-If you change the UMAP settings after clustering, the final plot is hidden
+If you change the scaling or the UMAP settings after clustering, the final plot is hidden
 until you press Submit under HDBSCAN again, so plot and clusters always match.
 In the same way, if the filtered data change after the pretreatment (a new
 threshold, file or columns), the pretreatment result and all later steps
